@@ -1,24 +1,65 @@
 window.showCustomConfirm = function(message, onConfirm) {
-  const modal = document.getElementById('custom-confirm-modal');
-  const msgEl = document.getElementById('custom-confirm-message');
-  const okBtn = document.getElementById('custom-confirm-ok-btn');
-  const cancelBtn = document.getElementById('custom-confirm-cancel-btn');
-  const closeBtn = document.getElementById('close-custom-confirm-modal');
-  if (!modal) { if (confirm(message)) onConfirm(); return; }
-  msgEl.innerHTML = message;
-  const cleanup = () => { modal.style.display = 'none'; };
-  const handleOk = () => { cleanup(); onConfirm(); };
-  const handleCancel = () => { cleanup(); };
-  const newOk = okBtn.cloneNode(true);
-  const newCancel = cancelBtn.cloneNode(true);
-  const newClose = closeBtn.cloneNode(true);
-  okBtn.parentNode.replaceChild(newOk, okBtn);
-  cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
-  if(closeBtn) closeBtn.parentNode.replaceChild(newClose, closeBtn);
-  newOk.addEventListener('click', handleOk);
-  newCancel.addEventListener('click', handleCancel);
-  if(newClose) newClose.addEventListener('click', handleCancel);
-  modal.style.display = 'flex';
+  return new Promise((resolve) => {
+    const modal = document.getElementById('custom-confirm-modal');
+    const msgEl = document.getElementById('custom-confirm-message');
+    const okBtn = document.getElementById('custom-confirm-ok-btn');
+    const cancelBtn = document.getElementById('custom-confirm-cancel-btn');
+    const closeBtn = document.getElementById('close-custom-confirm-modal');
+    if (!modal || !msgEl || !okBtn || !cancelBtn) {
+      const ok = confirm(message);
+      if (ok && typeof onConfirm === 'function') onConfirm();
+      resolve(ok);
+      return;
+    }
+    msgEl.innerHTML = message;
+    const cleanup = () => { modal.style.display = 'none'; };
+    const handleOk = () => {
+      cleanup();
+      if (typeof onConfirm === 'function') onConfirm();
+      resolve(true);
+    };
+    const handleCancel = () => {
+      cleanup();
+      resolve(false);
+    };
+    const newOk = okBtn.cloneNode(true);
+    const newCancel = cancelBtn.cloneNode(true);
+    okBtn.parentNode.replaceChild(newOk, okBtn);
+    cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
+    if (closeBtn) {
+      const newClose = closeBtn.cloneNode(true);
+      closeBtn.parentNode.replaceChild(newClose, closeBtn);
+      newClose.addEventListener('click', handleCancel);
+    }
+    newOk.addEventListener('click', handleOk);
+    newCancel.addEventListener('click', handleCancel);
+    modal.style.display = 'flex';
+  });
+};
+
+window.showCustomAlert = function(message) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('custom-alert-modal');
+    const msgEl = document.getElementById('custom-alert-message');
+    const okBtn = document.getElementById('custom-alert-ok-btn');
+    const closeBtn = document.getElementById('close-custom-alert-modal');
+    if (!modal || !msgEl || !okBtn) {
+      alert(message);
+      resolve();
+      return;
+    }
+    msgEl.textContent = message;
+    const cleanup = () => { modal.style.display = 'none'; resolve(); };
+    const newOk = okBtn.cloneNode(true);
+    okBtn.parentNode.replaceChild(newOk, okBtn);
+    newOk.addEventListener('click', cleanup);
+    if (closeBtn) {
+      const newClose = closeBtn.cloneNode(true);
+      closeBtn.parentNode.replaceChild(newClose, closeBtn);
+      newClose.addEventListener('click', cleanup);
+    }
+    modal.style.display = 'flex';
+  });
 };
 
 (function () {
@@ -85,7 +126,14 @@ window.showCustomConfirm = function(message, onConfirm) {
   let state = {};
   let people = [];
   let history = [];
-  const selectedBundleIds = new Set();
+  let storedIds = [];
+  try {
+    const rawStoredIds = localStorage.getItem('pendingSelectedBundles');
+    if (rawStoredIds) storedIds = JSON.parse(rawStoredIds);
+  } catch (e) {
+    storedIds = [];
+  }
+  const selectedBundleIds = new Set(Array.isArray(storedIds) ? storedIds : []);
    let currentActivity = 'keys';
    let currentZoneNum = null;
 
@@ -354,6 +402,7 @@ window.showCustomConfirm = function(message, onConfirm) {
       currentUser = await res.json();
       updateUI();
     } catch (e) {
+      if (typeof userProfileModal !== 'undefined' && userProfileModal) userProfileModal.style.display = 'none';
       logout();
     }
   }
@@ -366,18 +415,14 @@ function updateUI() {
       userLabel.textContent = currentUser ? currentUser.name || currentUser.login || '' : '';
     }
 
-    // Update header profile actions
+    // Update modal profile label & hide legacy header profile actions
     const headerProfileActions = document.getElementById('header-profile-actions');
+    const modalUserLabel = document.getElementById('modal-current-user-label');
+    if (modalUserLabel) {
+      modalUserLabel.textContent = currentUser ? currentUser.name || currentUser.login || '' : '';
+    }
     if (headerProfileActions) {
-      if (currentUser && !isAdmin()) {
-        headerProfileActions.style.display = 'flex';
-        const headerUserLabel = document.getElementById('header-current-user-label');
-        if (headerUserLabel) {
-          headerUserLabel.textContent = currentUser.name || currentUser.login || '';
-        }
-      } else {
-        headerProfileActions.style.display = 'none';
-      }
+      headerProfileActions.style.display = 'none';
     }
     
     // Если пользователь вошел - скрываем экран входа
@@ -483,6 +528,7 @@ function updateUI() {
         if (accessSection) accessSection.style.display = 'none';
         // Close zone modal when switching to keys
         if (zoneAccessModal) zoneAccessModal.style.display = 'none';
+        renderOverdueNotification();
         
         // Update header
         const headerMain = document.querySelector('.header-main');
@@ -496,6 +542,7 @@ function updateUI() {
         if (peopleSection) peopleSection.style.display = 'none';
         if (historySectionEl) historySectionEl.style.display = 'none';
         if (accessSection) accessSection.style.display = 'block';
+        renderOverdueNotification();
         
         // Update header
         const headerMain = document.querySelector('.header-main');
@@ -1808,8 +1855,14 @@ saveZoneAccessData();
   function updateAdminMode() {
     if (isAdmin()) {
       document.body.classList.add('admin-mode');
+      document.body.classList.remove('user-mode');
     } else {
       document.body.classList.remove('admin-mode');
+      if (currentUser) {
+        document.body.classList.add('user-mode');
+      } else {
+        document.body.classList.remove('user-mode');
+      }
     }
     updatePersonSelectVisibility();
     renderAccessAdminLog();
@@ -2266,6 +2319,9 @@ saveZoneAccessData();
   // People modal elements
   const peopleModal = document.getElementById('people-modal');
   const btnManagePeople = document.getElementById('btn-manage-people');
+  const btnUserProfileMenu = document.getElementById('btn-user-profile-menu');
+  const userProfileModal = document.getElementById('user-profile-modal');
+  const closeUserProfileModal = document.getElementById('close-user-profile-modal');
   const closePeopleModal = document.getElementById('close-people-modal');
   const newPersonName = document.getElementById('new-person-name');
   const newPersonPhone = document.getElementById('new-person-phone');
@@ -2454,6 +2510,9 @@ saveZoneAccessData();
   }
 
   function updateSelectedBundlesDisplay() {
+    try {
+      localStorage.setItem('pendingSelectedBundles', JSON.stringify(Array.from(selectedBundleIds)));
+    } catch (e) {}
     if (!selectedBundlesList) return;
     const listEl = selectedBundlesList.querySelector('.selected-bundles__list');
     if (!listEl) return;
@@ -2490,6 +2549,7 @@ saveZoneAccessData();
   }
 
   function createBundleCommentEditor(bundleId, currentComment, options = {}) {
+    const showCancel = options.showCancel !== false;
     const editor = document.createElement('div');
     editor.className = 'bundle-comment-editor';
 
@@ -2499,31 +2559,45 @@ saveZoneAccessData();
     input.setAttribute('data-lpignore', 'true');
     input.setAttribute('data-form-type', 'other');
     input.className = 'bundle-comment-editor__input';
-    input.placeholder = 'Комментарий к связке';
+    input.placeholder = 'Добавь комментарий';
     input.value = currentComment || '';
 
-    // Auto-resize logic
+    let lastSavedValue = input.value.trim();
+    let saveTimeout = null;
+
+    const doSave = async () => {
+      const nextComment = input.value.trim();
+      if (nextComment === lastSavedValue) return;
+      lastSavedValue = nextComment;
+      await saveComment(bundleId, nextComment);
+
+      // Visual feedback
+      input.style.borderColor = '#10b981';
+      setTimeout(() => {
+        input.style.borderColor = '';
+      }, 1000);
+    };
+
+    // Auto-resize & debounced auto-save
     input.addEventListener('input', () => {
       if (window.autoResizeInput) window.autoResizeInput(input);
+      if (saveTimeout) clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(doSave, 1500);
     });
     setTimeout(() => {
       if (window.autoResizeInput) window.autoResizeInput(input);
     }, 10);
 
-    // Save on blur or Enter
-    const save = async () => {
-      const nextComment = input.value.trim();
-      if (nextComment !== (currentComment || '').trim()) {
-        await saveComment(bundleId, nextComment);
-        currentComment = nextComment; // prevent double-save
-      }
-    };
-
-    input.addEventListener('blur', save);
+    input.addEventListener('blur', doSave);
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        input.blur(); // Triggers blur which triggers save
+        input.blur();
+      }
+      if (showCancel && e.key === 'Escape') {
+        e.preventDefault();
+        input.value = lastSavedValue;
+        input.blur();
       }
     });
 
@@ -3035,9 +3109,14 @@ saveZoneAccessData();
   }
 
   function renderViewPanel() {
-    const countState = Object.keys(state).length;
-    console.log("RENDER VIEW PANEL RUNNING. selectedPerson:", selectedPerson, "state keys count:", countState);
     if (!viewPanel || !viewPersonName || !viewKeysInfo || !viewBundles || !viewButtons) return;
+
+    // Если выбрали другого сотрудника (или закрыли панель) - сбрасываем историю выделений
+    if (window.lastSelectedPerson !== selectedPerson) {
+      window.lastSelectedPerson = selectedPerson;
+      window.seenBundlesForSelectedPerson = new Set();
+      selectedReturnBundleIds.clear();
+    }
 
     if (!selectedPerson) {
       viewPanel.style.display = 'none';
@@ -3117,25 +3196,22 @@ saveZoneAccessData();
     }
 
     // Сохраняем состояние чекбоксов при SSE-обновлениях
-    if (window.lastSelectedPerson !== selectedPerson) {
-      window.lastSelectedPerson = selectedPerson;
-      window.seenBundlesForSelectedPerson = new Set(personBundles.map(b => b.bundleId));
-      selectedReturnBundleIds = new Set(window.seenBundlesForSelectedPerson);
-    } else {
-      // Если у пользователя появились новые связки, добавляем их в seen и сразу помечаем
-      personBundles.forEach(b => {
-        if (!window.seenBundlesForSelectedPerson.has(b.bundleId)) {
-          window.seenBundlesForSelectedPerson.add(b.bundleId);
-          selectedReturnBundleIds.add(b.bundleId);
-        }
-      });
-      // Очищаем удаленные связки
-      const currentBundleIds = new Set(personBundles.map(b => b.bundleId));
-      for (const id of window.seenBundlesForSelectedPerson) {
-        if (!currentBundleIds.has(id)) {
-          window.seenBundlesForSelectedPerson.delete(id);
-          selectedReturnBundleIds.delete(id);
-        }
+    if (!window.seenBundlesForSelectedPerson) {
+      window.seenBundlesForSelectedPerson = new Set();
+    }
+    // Если у пользователя появились новые связки, добавляем их в seen и сразу помечаем
+    personBundles.forEach(b => {
+      if (!window.seenBundlesForSelectedPerson.has(b.bundleId)) {
+        window.seenBundlesForSelectedPerson.add(b.bundleId);
+        selectedReturnBundleIds.add(b.bundleId);
+      }
+    });
+    // Очищаем удаленные связки
+    const currentBundleIds = new Set(personBundles.map(b => b.bundleId));
+    for (const id of window.seenBundlesForSelectedPerson) {
+      if (!currentBundleIds.has(id)) {
+        window.seenBundlesForSelectedPerson.delete(id);
+        selectedReturnBundleIds.delete(id);
       }
     }
 
@@ -3143,8 +3219,7 @@ saveZoneAccessData();
     const canReturn = isAdmin() || (currentUser && selectedPerson === currentUser.name);
 
     if (canReturn) {
-      console.log("RENDER VIEW PANEL RUNNING", personBundles.length);
-    viewKeysInfo.textContent = `Всего: ${personBundles.length} связок. Выбери, какие вернуть:`;
+      viewKeysInfo.textContent = `Всего: ${personBundles.length} связок. Выбери, какие вернуть:`;
     } else {
       viewKeysInfo.textContent = `Всего связок: ${personBundles.length}`;
     }
@@ -3175,22 +3250,17 @@ saveZoneAccessData();
       const timeInfo = document.createElement('span');
       timeInfo.className = 'view-bundle-time';
       timeInfo.textContent = `Взято: ${formatTime(bundle.takenAt)}`;
-      
+
+      const rightCol = document.createElement('div');
+      rightCol.className = 'view-bundle-right';
+      rightCol.appendChild(timeInfo);
+      rightCol.appendChild(createBundleCommentEditor(bundle.bundleId, bundle.comment || '', { showCancel: false }));
+
       if (canReturn) {
         item.appendChild(checkbox);
       }
       item.appendChild(label);
-      item.appendChild(timeInfo);
-
-      if (bundle.comment) {
-        const commentInfo = document.createElement('div');
-        commentInfo.className = 'view-bundle-comment';
-        // commentInfo.textContent = `Комментарий: ${bundle.comment}`;
-        item.appendChild(commentInfo);
-      }
-
-      // Все пользователи могут добавлять/редактировать комментарии
-      item.appendChild(createBundleCommentEditor(bundle.bundleId, bundle.comment || '', { showCancel: false }));
+      item.appendChild(rightCol);
       
       viewBundles.appendChild(item);
     });
@@ -3223,16 +3293,13 @@ saveZoneAccessData();
     transferBtn.textContent = 'Передать';
     transferBtn.addEventListener('click', () => {
       const bundleIds = Array.from(selectedReturnBundleIds);
-      if (!bundleIds.length) {
-        alert('Выберите связки для передачи');
-        return;
-      }
-      window.currentTransferBundleIds = bundleIds;
-      document.getElementById("transfer-person-select").innerHTML = '';
+      window.currentTransferBundleIds = bundleIds.slice();
+      const selectEl = document.getElementById('transfer-person-select');
+      if (selectEl) selectEl.innerHTML = '';
       
       const availablePeople = people.filter(p => p.name !== selectedPerson);
       if (availablePeople.length === 0) {
-        alert('Нет других сотрудников для передачи');
+        showCustomAlert('Нет других сотрудников для передачи');
         return;
       }
       
@@ -3240,10 +3307,10 @@ saveZoneAccessData();
         const option = document.createElement('option');
         option.value = p.name;
         option.textContent = p.name;
-        document.getElementById("transfer-person-select").appendChild(option);
+        if (selectEl) selectEl.appendChild(option);
       });
       
-      const bundlesListEl = document.getElementById("transfer-bundles-list");
+      const bundlesListEl = document.getElementById('transfer-bundles-list');
       if (bundlesListEl) {
         bundlesListEl.innerHTML = '';
         // Показываем ВСЕ связки сотрудника
@@ -3273,6 +3340,11 @@ saveZoneAccessData();
           const label = document.createElement('span');
           label.className = 'view-bundle-label';
           label.textContent = `${b.zoneName} — ТКД ${b.tkdRange}`;
+          label.style.cursor = 'pointer';
+          label.addEventListener('click', () => {
+            checkbox.checked = !checkbox.checked;
+            checkbox.dispatchEvent(new Event('change'));
+          });
           
           item.appendChild(checkbox);
           item.appendChild(label);
@@ -3280,7 +3352,8 @@ saveZoneAccessData();
         });
       }
       
-      document.getElementById("transfer-modal").style.display = "flex";
+      const transferModalEl = document.getElementById('transfer-modal');
+      if (transferModalEl) transferModalEl.style.display = 'flex';
     });
 
     returnAllBtn.type = 'button';
@@ -3289,10 +3362,10 @@ saveZoneAccessData();
     returnAllBtn.addEventListener('click', async () => {
       const bundleIds = personBundles.map(b => b.bundleId);
       if (!bundleIds.length) {
-        alert('У этого человека нет ключей');
+        showCustomAlert('У этого человека нет ключей');
         return;
       }
-      if (confirm(`Вы уверены, что хотите вернуть все ${bundleIds.length} связок?`)) {
+      if (await showCustomConfirm(`Вы уверены, что хотите вернуть все ${bundleIds.length} связок?`)) {
         await returnKeys(bundleIds);
         selectedPerson = null;
         renderPeople();
@@ -3343,7 +3416,7 @@ saveZoneAccessData();
       }
     }
 
-    if (overdueItems.length === 0) {
+    if (overdueItems.length === 0 || currentActivity !== 'keys') {
       notification.style.display = 'none';
       return;
     }
@@ -3361,7 +3434,19 @@ saveZoneAccessData();
     return div.innerHTML;
   }
 
+  function cleanupSelectedBundles() {
+    let changed = false;
+    selectedBundleIds.forEach(id => {
+      if (state[id] && state[id].personName) {
+        selectedBundleIds.delete(id);
+        changed = true;
+      }
+    });
+    if (changed) updateSelectedBundlesDisplay();
+  }
+
   function render() {
+    cleanupSelectedBundles();
     renderZoneSelect();
     renderBundleSelect();
     updateSelectedBundlesDisplay();
@@ -3846,21 +3931,45 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     const bundleIds = getSelectedBundleIds();
     const name = String(currentUser && currentUser.name ? currentUser.name : '').trim();
     if (!name) {
-      alert(isAdmin() ? 'Выбери сотрудника из списка.' : 'Не удалось определить авторизованного пользователя.');
+      showCustomAlert(isAdmin() ? 'Выбери сотрудника из списка.' : 'Не удалось определить авторизованного пользователя.');
       return;
     }
     if (!bundleIds.length) {
-      alert('Выбери связку(и) (ТКД).');
+      showCustomAlert('Выбери связку(и) (ТКД).');
       return;
     }
-    selectedPerson = null;
     takeKeys(bundleIds, name);
+    if (document.activeElement) document.activeElement.blur();
     if (isAdmin()) {
       personName.value = '';
     }
   });
 
   // Quick bundle select removed from UI.
+
+  // User Profile modal handlers
+  if (btnUserProfileMenu && userProfileModal) {
+    const modalBtnSwitch = document.getElementById('modal-btn-switch-profile');
+    if (modalBtnSwitch) {
+      modalBtnSwitch.addEventListener('click', () => {
+        userProfileModal.style.display = 'none';
+        logout();
+      });
+    }
+    btnUserProfileMenu.addEventListener('click', () => {
+      userProfileModal.style.display = 'flex';
+    });
+    if (closeUserProfileModal) {
+      closeUserProfileModal.addEventListener('click', () => {
+        userProfileModal.style.display = 'none';
+      });
+    }
+    userProfileModal.addEventListener('click', (e) => {
+      if (e.target === userProfileModal) {
+        userProfileModal.style.display = 'none';
+      }
+    });
+  }
 
   // People modal handlers
   if (btnManagePeople && peopleModal) {
@@ -4082,6 +4191,56 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
   if (actionsSection) actionsSection.style.display = 'block';
 
   // Load zone access data from localStorage
+  // Transfer modal handlers (inside IIFE so takeKey/returnKey/selectedPerson are in scope)
+  const transferModalEl = document.getElementById('transfer-modal');
+  const closeTransferModalEl = document.getElementById('close-transfer-modal');
+  const transferPersonSelectEl = document.getElementById('transfer-person-select');
+  const transferCancelBtnEl = document.getElementById('transfer-cancel-btn');
+  const transferConfirmBtnEl = document.getElementById('transfer-confirm-btn');
+
+  if (closeTransferModalEl && transferModalEl) {
+    closeTransferModalEl.addEventListener('click', () => { transferModalEl.style.display = 'none'; });
+  }
+  if (transferCancelBtnEl && transferModalEl) {
+    transferCancelBtnEl.addEventListener('click', () => { transferModalEl.style.display = 'none'; });
+  }
+  if (transferModalEl) {
+    transferModalEl.addEventListener('click', (e) => {
+      if (e.target === transferModalEl) transferModalEl.style.display = 'none';
+    });
+  }
+  if (transferConfirmBtnEl && transferModalEl && transferPersonSelectEl) {
+    transferConfirmBtnEl.addEventListener('click', async () => {
+      const targetName = transferPersonSelectEl.value;
+      if (!targetName) {
+        showCustomAlert('Выберите сотрудника');
+        return;
+      }
+      const bundlesListEl = document.getElementById('transfer-bundles-list');
+      const bundleIds = bundlesListEl
+        ? Array.from(bundlesListEl.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value)
+        : (window.currentTransferBundleIds || []);
+      if (!bundleIds.length) {
+        showCustomAlert('Выберите хотя бы одну связку для передачи');
+        return;
+      }
+
+      transferModalEl.style.display = 'none';
+
+      const returnPromises = bundleIds.map(id => returnKey(id, false, true));
+      await Promise.allSettled(returnPromises);
+
+      const takePromises = bundleIds.map(id => takeKey(id, targetName, false, true));
+      await Promise.allSettled(takePromises);
+
+      selectedPerson = null;
+      selectedReturnBundleIds.clear();
+      await load();
+      renderPeople();
+      renderViewPanel();
+    });
+  }
+
   loadZoneAccessData();
 
   // Try auto-login with persistent token first, then load
@@ -4162,35 +4321,3 @@ document.addEventListener('input', (e) => {
   }
 });
 // --- End Auto-resize logic ---
-
-// --- Transfer Modal Logic ---
-document.addEventListener('DOMContentLoaded', () => {
-  const transferModal = document.getElementById('transfer-modal');
-  const closeTransferModal = document.getElementById('close-transfer-modal');
-  const transferPersonSelect = document.getElementById('transfer-person-select');
-  const transferCancelBtn = document.getElementById('transfer-cancel-btn');
-  const transferConfirmBtn = document.getElementById('transfer-confirm-btn');
-
-  if (closeTransferModal) closeTransferModal.addEventListener('click', () => transferModal.style.display = 'none');
-  if (transferCancelBtn) transferCancelBtn.addEventListener('click', () => transferModal.style.display = 'none');
-  
-  if (transferConfirmBtn) transferConfirmBtn.addEventListener('click', async () => {
-    const targetName = transferPersonSelect.value;
-    if (!targetName) return alert('Выберите сотрудника');
-    if (!window.currentTransferBundleIds || !window.currentTransferBundleIds.length) return alert('Выберите хотя бы одну связку для передачи');
-    
-    transferModal.style.display = 'none';
-    
-    // Возвращаем ключи
-    const returnPromises = window.currentTransferBundleIds.map(id => returnKey(id, false, true));
-    await Promise.allSettled(returnPromises);
-    
-    // Выдаем ключи новому сотруднику
-    const takePromises = window.currentTransferBundleIds.map(id => takeKey(id, targetName, false, true));
-    await Promise.allSettled(takePromises);
-    
-    window.selectedPerson = null;
-    if (typeof renderPeople === 'function') renderPeople();
-    if (typeof renderViewPanel === 'function') renderViewPanel();
-  });
-});
