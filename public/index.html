@@ -8,7 +8,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Учет ключей — Киевстар</title>
-  <link rel="stylesheet" href="styles.css?v=202612082303" />
+  <link rel="stylesheet" href="styles.css?v=202612082327" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -58,16 +58,16 @@
         </div>
     </div>
 </div>
-<div id="overdue-notification" class="overdue-notification">
-    <div class="container">
-      <span class="overdue-icon">⚠️</span>
-      <span class="overdue-text">Просроченные ключи (более 2 дней):</span>
-      <span id="overdue-count">0</span>
-      <span class="overdue-list" id="overdue-list"></span>
-    </div>
-  </div>
   <main class="main">
     <div class="container">
+      <div id="overdue-notification" class="overdue-notification" style="display: none;">
+        <div class="overdue-notification__content">
+          <span class="overdue-icon">⚠️</span>
+          <span class="overdue-text">Просроченные ключи (более 2 дней):</span>
+          <span id="overdue-count">0</span>
+          <span class="overdue-list" id="overdue-list"></span>
+        </div>
+      </div>
        <!-- Поиск по адресам и ТКД -->
        <section class="search-section">
          <!-- <label for="address-search" class="search-label">Поиск по адресу или ТКД</label> -->
@@ -615,6 +615,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=202612082303"></script>
+  <script src="app.js?v=202612082340"></script>
   </body>
 </html>

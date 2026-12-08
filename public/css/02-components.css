@@ -484,6 +484,10 @@ body.admin-mode .access-admin-log[hidden],
   color: var(--text);
   font: inherit;
   font-size: 0.85rem;
+  text-align: center;
+}
+.bundle-comment-editor__input::placeholder {
+  text-align: center;
 }
 .bundle-comment-editor__input:focus {
   outline: none;

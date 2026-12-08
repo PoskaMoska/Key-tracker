@@ -1952,18 +1952,8 @@ saveZoneAccessData();
       });
       people = normalizePeopleResponse(await pRes.json());
       
-      // Загружаем историю
-      try {
-        const hRes = await fetch(API_BASE + '/api/history', {
-          headers: { 'Authorization': 'Bearer ' + authToken },
-        });
-        if (hRes.ok) {
-          history = await hRes.json();
-        }
-      } catch (he) {
-        console.error('History load error', he);
-        history = [];
-      }
+      // Загружаем историю (с учётом активных фильтров)
+      await loadHistory({ append: false, skipRender: true });
 
       await loadZoneAccessDataFromServer();
       
@@ -1975,17 +1965,49 @@ saveZoneAccessData();
     }
   }
 
-  async function loadHistory() {
+  let historyOffset = 0;
+  let historyHasMore = false;
+  let historyRequestSeq = 0;
+  const HISTORY_PAGE_SIZE = 100;
+
+  async function loadHistory({ append = false, skipRender = false } = {}) {
+    const reqId = ++historyRequestSeq;
+    const offset = append ? historyOffset : 0;
     try {
-      const res = await fetch(API_BASE + '/api/history', {
+      const params = new URLSearchParams({
+        paginated: '1',
+        limit: String(HISTORY_PAGE_SIZE),
+        offset: String(offset),
+      });
+      if (historyFilterBundle) params.set('bundle', historyFilterBundle);
+      if (historyFilterPerson) params.set('person', historyFilterPerson);
+
+      const res = await fetch(API_BASE + '/api/history?' + params.toString(), {
         headers: { 'Authorization': 'Bearer ' + authToken },
       });
       if (!res.ok) throw new Error('Failed to load history');
-      history = await res.json();
-      renderHistory();
+      const data = await res.json();
+      if (reqId !== historyRequestSeq) return; // Ignore stale out-of-order response
+
+      const items = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+      historyHasMore = Boolean(!Array.isArray(data) && data.hasMore);
+      if (append) {
+        history = history.concat(items);
+        historyOffset = offset + items.length;
+      } else {
+        history = items;
+        historyOffset = items.length;
+      }
+      if (!skipRender) {
+        renderHistory();
+      }
     } catch (e) {
       console.error('Ошибка загрузки истории', e);
-      history = [];
+      if (!append) {
+        history = [];
+        historyOffset = 0;
+        historyHasMore = false;
+      }
     }
   }
 
@@ -2578,15 +2600,11 @@ saveZoneAccessData();
       }, 1000);
     };
 
-    // Auto-resize & debounced auto-save
+    // Debounced auto-save
     input.addEventListener('input', () => {
-      if (window.autoResizeInput) window.autoResizeInput(input);
       if (saveTimeout) clearTimeout(saveTimeout);
       saveTimeout = setTimeout(doSave, 1500);
     });
-    setTimeout(() => {
-      if (window.autoResizeInput) window.autoResizeInput(input);
-    }, 10);
 
     input.addEventListener('blur', doSave);
     input.addEventListener('keydown', (e) => {
@@ -2670,6 +2688,22 @@ saveZoneAccessData();
       `;
       historyList.appendChild(item);
     });
+
+    if (historyHasMore) {
+      const loadMoreWrap = document.createElement('div');
+      loadMoreWrap.style.cssText = 'display: flex; justify-content: center; padding: 0.75rem 0 0.25rem;';
+      const loadMoreBtn = document.createElement('button');
+      loadMoreBtn.type = 'button';
+      loadMoreBtn.className = 'btn btn-secondary';
+      loadMoreBtn.textContent = 'Показать ещё';
+      loadMoreBtn.addEventListener('click', async () => {
+        loadMoreBtn.disabled = true;
+        loadMoreBtn.textContent = 'Загрузка...';
+        await loadHistory({ append: true });
+      });
+      loadMoreWrap.appendChild(loadMoreBtn);
+      historyList.appendChild(loadMoreWrap);
+    }
   }
 
   function renderPeopleSelect() {
@@ -3466,10 +3500,15 @@ saveZoneAccessData();
 
   function updateHistoryPersonFilter() {
     if (!historyPersonFilter) return;
-    const currentValue = historyPersonFilter.value;
+    const currentValue = historyFilterPerson || historyPersonFilter.value;
     historyPersonFilter.innerHTML = '<option value="">Все сотрудники</option>';
-    // Get unique people from history
-    const uniquePeople = [...new Set(history.map(h => h.personName).filter(Boolean))].sort();
+    // Union of all known employees and people appearing in loaded history
+    const namesSet = new Set();
+    if (Array.isArray(people)) {
+      people.forEach(p => { if (p && p.name) namesSet.add(p.name); });
+    }
+    history.forEach(h => { if (h && h.personName) namesSet.add(h.personName); });
+    const uniquePeople = [...namesSet].sort((a, b) => a.localeCompare(b, 'ru'));
     uniquePeople.forEach(person => {
       const opt = document.createElement('option');
       opt.value = person;
@@ -3480,7 +3519,7 @@ saveZoneAccessData();
     if (currentValue && uniquePeople.includes(currentValue)) {
       historyPersonFilter.value = currentValue;
     }
-   }
+  }
 
     if (addressSearch) {
      addressSearch.addEventListener('input', () => {
@@ -4154,20 +4193,24 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     });
   }
 
-  // History person filter handler
+  // History person filter handler (queries full DB on server)
   if (historyPersonFilter) {
     historyPersonFilter.addEventListener('change', () => {
       historyFilterPerson = historyPersonFilter.value;
-      renderHistory();
+      loadHistory({ append: false });
     });
   }
   
-  // History bundle filter handler
+  // History bundle filter handler (debounced server search across full DB)
   const historyBundleFilter = document.getElementById('history-bundle-filter');
+  let historySearchDebounce = null;
   if (historyBundleFilter) {
     historyBundleFilter.addEventListener('input', () => {
       historyFilterBundle = historyBundleFilter.value.trim();
-      renderHistory();
+      if (historySearchDebounce) clearTimeout(historySearchDebounce);
+      historySearchDebounce = setTimeout(() => {
+        loadHistory({ append: false });
+      }, 250);
     });
   }
 

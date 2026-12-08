@@ -18,7 +18,79 @@ class History {
         )
       `;
       await database.query(query);
+      await database.query('CREATE INDEX IF NOT EXISTS idx_history_timestamp ON history (timestamp DESC)');
+      await database.query('CREATE INDEX IF NOT EXISTS idx_history_bundle_id ON history (bundle_id)');
+      await database.query('CREATE INDEX IF NOT EXISTS idx_history_person_name ON history (person_name)');
     }
+  }
+
+  async search({ bundle = '', person = '', limit = 100, offset = 0 } = {}) {
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 1000);
+    const safeOffset = Math.max(parseInt(offset, 10) || 0, 0);
+    const cleanBundle = String(bundle || '').trim();
+    const cleanPerson = String(person || '').trim();
+
+    if (database.isPostgreSQL()) {
+      const conditions = [];
+      const params = [];
+
+      if (cleanBundle) {
+        params.push(cleanBundle);
+        conditions.push(`STRPOS(LOWER(bundle_id), LOWER($${params.length})) > 0`);
+      }
+      if (cleanPerson) {
+        params.push(cleanPerson);
+        conditions.push(`person_name = $${params.length}`);
+      }
+
+      const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      params.push(safeLimit + 1);
+      const limitParam = `$${params.length}`;
+      params.push(safeOffset);
+      const offsetParam = `$${params.length}`;
+
+      const query = `
+        SELECT id, bundle_id, person_name, action, timestamp
+        FROM history
+        ${whereClause}
+        ORDER BY timestamp DESC
+        LIMIT ${limitParam} OFFSET ${offsetParam}
+      `;
+      const result = await database.query(query, params);
+      const hasMore = result.rows.length > safeLimit;
+      const rows = hasMore ? result.rows.slice(0, safeLimit) : result.rows;
+
+      return {
+        items: rows.map(row => ({
+          id: row.id,
+          bundleId: row.bundle_id,
+          personName: row.person_name,
+          action: row.action,
+          timestamp: Number(row.timestamp)
+        })),
+        hasMore,
+        limit: safeLimit,
+        offset: safeOffset
+      };
+    }
+
+    let items = [...this.memoryHistory];
+    if (cleanBundle) {
+      const lower = cleanBundle.toLowerCase();
+      items = items.filter(h => h.bundleId && h.bundleId.toLowerCase().includes(lower));
+    }
+    if (cleanPerson) {
+      items = items.filter(h => h.personName === cleanPerson);
+    }
+    items.sort((a, b) => b.timestamp - a.timestamp);
+    const sliced = items.slice(safeOffset, safeOffset + safeLimit + 1);
+    const hasMore = sliced.length > safeLimit;
+    return {
+      items: hasMore ? sliced.slice(0, safeLimit) : sliced,
+      hasMore,
+      limit: safeLimit,
+      offset: safeOffset
+    };
   }
 
   async getAll(limit = 100) {

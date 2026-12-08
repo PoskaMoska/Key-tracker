@@ -49,8 +49,19 @@ async function handleSetComment(req, res) {
 }
 
 async function handleGetHistory(req, res) {
-  const history = await KeyService.getHistory();
-  sendJson(res, 200, history);
+  const url = new URL(req.url, 'http://localhost');
+  const bundle = url.searchParams.get('bundle') || '';
+  const person = url.searchParams.get('person') || '';
+  const limit = url.searchParams.get('limit') || (bundle || person ? '200' : '100');
+  const offset = url.searchParams.get('offset') || '0';
+  const paginated = url.searchParams.get('paginated') === '1';
+
+  const result = await KeyService.searchHistory({ bundle, person, limit, offset });
+  if (paginated) {
+    sendJson(res, 200, result);
+    return;
+  }
+  sendJson(res, 200, result.items);
 }
 
 function getDefaultZones() {

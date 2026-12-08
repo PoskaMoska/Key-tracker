@@ -29,10 +29,10 @@ class KeyService {
 
   static async returnKeys(bundleIds) {
     const results = [];
+    const state = await KeyState.getAll();
     
     for (const bundleId of bundleIds) {
       try {
-        const state = await KeyState.getAll();
         const currentHolder = state[bundleId]?.personName;
         
         await KeyState.delete(bundleId);
@@ -61,6 +61,10 @@ class KeyService {
 
   static async getHistory(limit = 100) {
     return await History.getAll(limit);
+  }
+
+  static async searchHistory(options = {}) {
+    return await History.search(options);
   }
 
   static async addHistory(bundleId, personName, action) {
