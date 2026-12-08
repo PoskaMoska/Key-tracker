@@ -64,6 +64,21 @@ class KeyState {
     }
   }
 
+  async clearHolder(bundleId) {
+    if (database.isPostgreSQL()) {
+      await database.query(
+        'UPDATE state SET person_name = NULL, taken_at = NULL WHERE bundle_id = $1',
+        [bundleId]
+      );
+    } else if (this.memoryState[bundleId]) {
+      this.memoryState[bundleId] = {
+        ...this.memoryState[bundleId],
+        personName: null,
+        takenAt: null
+      };
+    }
+  }
+
   async delete(bundleId) {
     if (database.isPostgreSQL()) {
       const query = 'DELETE FROM state WHERE bundle_id = $1';
@@ -91,17 +106,40 @@ class KeyState {
   }
 
   async updateComment(bundleId, comment) {
+    const cleanComment = String(comment || '').trim();
     if (database.isPostgreSQL()) {
-      const query = `
-        UPDATE state 
-        SET comment = $1 
-        WHERE bundle_id = $2
-      `;
-      await database.query(query, [comment || '', bundleId]);
+      if (!cleanComment) {
+        await database.query(
+          'UPDATE state SET comment = $1 WHERE bundle_id = $2',
+          ['', bundleId]
+        );
+        await database.query(
+          'DELETE FROM state WHERE bundle_id = $1 AND person_name IS NULL',
+          [bundleId]
+        );
+      } else {
+        await database.query(
+          `INSERT INTO state (bundle_id, person_name, taken_at, comment)
+           VALUES ($1, NULL, NULL, $2)
+           ON CONFLICT (bundle_id) DO UPDATE SET comment = EXCLUDED.comment`,
+          [bundleId, cleanComment]
+        );
+      }
     } else {
-      // In-memory storage
-      if (this.memoryState[bundleId]) {
-        this.memoryState[bundleId].comment = comment || '';
+      if (!cleanComment) {
+        if (this.memoryState[bundleId]) {
+          if (!this.memoryState[bundleId].personName) {
+            delete this.memoryState[bundleId];
+          } else {
+            this.memoryState[bundleId].comment = '';
+          }
+        }
+      } else {
+        this.memoryState[bundleId] = {
+          personName: this.memoryState[bundleId]?.personName || null,
+          takenAt: this.memoryState[bundleId]?.takenAt || null,
+          comment: cleanComment
+        };
       }
     }
   }

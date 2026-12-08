@@ -149,7 +149,7 @@ function matchRoute(pathname, method) {
     'GET /api/state': withErrorHandling(requireAuth(authenticate, handleGetState)),
     'POST /api/take': withErrorHandling(requireAuth(authenticate, handleTakeKeys)),
     'POST /api/return': withErrorHandling(requireAuth(authenticate, handleReturnKeys)),
-    'POST /api/comment': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleSetComment)),
+    'POST /api/comment': withErrorHandling(requireAuth(authenticate, handleSetComment)),
     'GET /api/history': withErrorHandling(requireAuth(authenticate, handleGetHistory)),
     'GET /api/people': withErrorHandling(requireAuth(authenticate, handleGetUsers)),
     'POST /api/people/add': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleAddUser)),

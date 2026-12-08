@@ -8,13 +8,15 @@ class KeyService {
 
   static async takeKeys(bundleIds, personName) {
     const results = [];
+    const currentState = await KeyState.getAll();
     
     for (const bundleId of bundleIds) {
       try {
+        const existingComment = currentState[bundleId]?.comment || '';
         await KeyState.set(bundleId, {
           personName: personName,
           takenAt: Date.now(),
-          comment: ''
+          comment: existingComment
         });
         
         await History.add(bundleId, personName, 'take');
@@ -47,7 +49,12 @@ class KeyService {
           continue;
         }
         
-        await KeyState.delete(bundleId);
+        const existingComment = state[bundleId]?.comment ? String(state[bundleId].comment).trim() : '';
+        if (existingComment) {
+          await KeyState.clearHolder(bundleId);
+        } else {
+          await KeyState.delete(bundleId);
+        }
         
         if (currentHolder) {
           const historyPerson = (isActorAdmin && actorName && actorName !== currentHolder)
