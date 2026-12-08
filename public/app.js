@@ -4133,30 +4133,41 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     }
   }
 
-  // History toggle handler
+  // History modal open/close handlers
+  function closeHistoryModal() {
+    if (historySection) historySection.style.display = 'none';
+    if (toggleHistoryBtn) toggleHistoryBtn.classList.remove('active');
+  }
+
   if (toggleHistoryBtn && historySection) {
     toggleHistoryBtn.addEventListener('click', () => {
-      if (historySection.style.display === 'none') {
-        historySection.style.display = 'block';
+      if (historySection.style.display === 'none' || !historySection.style.display) {
+        historySection.style.display = 'flex';
         toggleHistoryBtn.textContent = 'История';
         toggleHistoryBtn.classList.add('active');
+        loadHistory({ append: false });
       } else {
-        historySection.style.display = 'none';
-        toggleHistoryBtn.textContent = 'История';
-        toggleHistoryBtn.classList.remove('active');
+        closeHistoryModal();
       }
     });
   }
 
-  // History hide button handler
+  // History close button & backdrop click
   if (toggleHistoryHideBtn && historySection) {
-    toggleHistoryHideBtn.addEventListener('click', () => {
-      historySection.style.display = 'none';
-      if (toggleHistoryBtn) {
-        toggleHistoryBtn.classList.remove('active');
+    toggleHistoryHideBtn.addEventListener('click', closeHistoryModal);
+  }
+  if (historySection) {
+    historySection.addEventListener('click', (e) => {
+      if (e.target === historySection) {
+        closeHistoryModal();
       }
     });
   }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && historySection && historySection.style.display === 'flex') {
+      closeHistoryModal();
+    }
+  });
 
   // Person select handler — only update admin mode, don't affect view panel
   if (personName) {

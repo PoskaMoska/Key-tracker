@@ -8,7 +8,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Учет ключей — Киевстар</title>
-  <link rel="stylesheet" href="styles.css?v=202612090116" />
+  <link rel="stylesheet" href="styles.css?v=202612090127" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -161,20 +161,24 @@
         
       </section>
 
-      <!-- Блок с историей -->
-      <section class="history-section card" id="history-section" style="display: none;">
-        <div class="section-header">
-          <h2 class="section-title">История</h2>
-          <button type="button" class="btn btn-take" id="toggle-history">Скрыть</button>
+      <!-- Модальное окно истории -->
+      <div class="modal-overlay history-modal-overlay" id="history-section" style="display: none;">
+        <div class="modal history-modal">
+          <div class="modal-header">
+            <h2 class="section-title" style="margin: 0;">История</h2>
+            <button type="button" class="modal-close" id="toggle-history" aria-label="Закрыть">&times;</button>
+          </div>
+          <div class="modal-body history-modal-body">
+            <div class="history-filter">
+              <input type="text" id="history-bundle-filter" class="search-input" placeholder="Например: 1_101" />
+              <select id="history-person-filter" class="history-person-select">
+                <option value="">Все сотрудники</option>
+              </select>
+            </div>
+            <div class="history-list" id="history-list"></div>
+          </div>
         </div>
-        <div class="history-filter">
-          <input type="text" id="history-bundle-filter" class="search-input" placeholder="Например: 1_101" style="width: 150px;" />
-          <select id="history-person-filter" class="history-person-select">
-            <option value="">Все сотрудники</option>
-          </select>
-        </div>
-        <div class="history-list" id="history-list"></div>
-      </section>
+      </div>
 
       <!-- Блок доступа (скрыт по умолчанию) -->
       <section class="access-section card" id="access-section" style="display: none;">
@@ -615,6 +619,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=202612090045"></script>
+  <script src="app.js?v=202612090127"></script>
   </body>
 </html>
