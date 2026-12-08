@@ -913,9 +913,22 @@ input[type="checkbox"]:disabled {
     text-align: center !important;
   }
   #modal-btn-switch-profile {
-    min-height: 0 !important;
-    height: auto !important;
-    padding: 0.6rem 0 !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    padding: 0 0.75rem !important;
     line-height: 1.2 !important;
   }
+}
+
+/* Profile modal: unified 42px height for user badge & switch button on all screens */
+#modal-current-user-label,
+#modal-btn-switch-profile {
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 0.75rem !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  line-height: 1.2 !important;
 }
