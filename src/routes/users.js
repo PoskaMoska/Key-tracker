@@ -50,6 +50,14 @@ async function handleDeleteUser(req, res) {
   sendJson(res, 200, { ok: true });
 }
 
+async function handleGetPassword(req, res) {
+  const urlParts = req.url.split('/');
+  const id = parseInt(urlParts[urlParts.length - 2], 10);
+  if (isNaN(id)) return sendJson(res, 400, { error: 'Invalid ID' });
+  const pwd = await UserService.getPassword(id);
+  sendJson(res, 200, { password: pwd });
+}
+
 async function handleChangePassword(req, res) {
   const { id, newPassword } = await parseJsonBody(req);
   await UserService.changePassword(id, newPassword);
@@ -61,5 +69,6 @@ module.exports = {
   handleAddUser,
   handleUpdateUser,
   handleDeleteUser,
-  handleChangePassword
+  handleChangePassword,
+  handleGetPassword
 };

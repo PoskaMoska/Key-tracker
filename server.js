@@ -167,6 +167,19 @@ async function initDatabase() {
       UPDATE people SET role = 'USER' WHERE role IS NULL
     `);
     console.log('Role column migration completed');
+
+      // Check if comment column exists in state table, if not - add it
+      const commentColumnCheck = await pool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'state' AND column_name = 'comment'
+      `);
+      
+      if (commentColumnCheck.rows.length === 0) {
+        console.log('Adding comment column to state table...');
+        await pool.query(`ALTER TABLE state ADD COLUMN comment TEXT DEFAULT ''`);
+        console.log('Comment column added');
+      }
+
     
     await pool.query(`
       CREATE TABLE IF NOT EXISTS history (
@@ -1021,7 +1034,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Static files
-  let filePath = req.url === '/' ? '/index.html' : req.url;
+  // Strip query string for static files
+  let urlPath = req.url.split('?')[0];
+  let filePath = urlPath === '/' ? '/index.html' : urlPath;
+  // Make sure it looks in the public folder, actually the existing code does this:
+  // filePath = path.join(ROOT, 'public', ...)? Wait, ROOT is __dirname, let's look at the original...
   filePath = path.join(ROOT, path.normalize(filePath).replace(/^(\.\.(\/|\\|$))+/, ''));
 
   fs.readFile(filePath, (err, data) => {

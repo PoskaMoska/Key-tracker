@@ -6,7 +6,7 @@ const { initDatabase } = require('./db/init');
 const { authenticate, checkRole } = require('./middleware/auth');
 const { handleLogin, handleWhoami, handleTryAutoLogin } = require('./routes/auth');
 const { handleGetState, handleTakeKeys, handleReturnKeys, handleSetComment, handleGetHistory } = require('./routes/keys');
-const { handleGetUsers, handleAddUser, handleUpdateUser, handleDeleteUser, handleChangePassword } = require('./routes/users');
+const { handleGetUsers, handleAddUser, handleUpdateUser, handleDeleteUser, handleChangePassword, handleGetPassword } = require('./routes/users');
 const { handleGetZoneAccess, handleGetZoneAccessFull, handleReplaceZoneAccess } = require('./routes/zoneAccess');
 const { handleParseVoice } = require('./routes/voice');
 const { handleSubscribe, handleUnsubscribe, handleGetVapidKey, handleTestPush } = require('./routes/push');
@@ -69,7 +69,9 @@ function getDefaultZones() {
 }
 
 function serveStaticFile(req, res) {
-  let filePath = req.url === '/' ? 'index.html' : req.url;
+  // Strip query strings
+  let urlPath = req.url.split('?')[0];
+  let filePath = urlPath === '/' ? 'index.html' : urlPath;
   filePath = path.join(ROOT, '../public', path.normalize(filePath).replace(/^(\.\.(\/|\\|$))+/, ''));
 
   fs.readFile(filePath, (err, data) => {
@@ -133,6 +135,13 @@ function createServer() {
 }
 
 function matchRoute(pathname, method) {
+  if (method === 'GET' && pathname.startsWith('/api/people/') && pathname.endsWith('/password')) {
+    const { handleGetPassword } = require('./routes/users');
+    const { withErrorHandling } = require('./utils/http');
+    const { checkRole } = require('./middleware/auth');
+    const { requireRole } = require('./utils/http');
+    return withErrorHandling(requireRole(checkRole, ['ADMIN'], handleGetPassword));
+  }
   const routes = {
     'POST /api/login': withErrorHandling(handleLogin),
     'POST /api/try-auto-login': withErrorHandling(handleTryAutoLogin),
@@ -147,6 +156,7 @@ function matchRoute(pathname, method) {
     'POST /api/people/update': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleUpdateUser)),
     'POST /api/people/delete': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleDeleteUser)),
     'POST /api/change-password': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleChangePassword)),
+      // Dynamic route for getting password, matched below
     'GET /api/zone-access': withErrorHandling(requireAuth(authenticate, handleGetZoneAccess)),
     'GET /api/zone-access/full': withErrorHandling(requireAuth(authenticate, handleGetZoneAccessFull)),
     'PUT /api/zone-access': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleReplaceZoneAccess)),

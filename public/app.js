@@ -1,3 +1,26 @@
+window.showCustomConfirm = function(message, onConfirm) {
+  const modal = document.getElementById('custom-confirm-modal');
+  const msgEl = document.getElementById('custom-confirm-message');
+  const okBtn = document.getElementById('custom-confirm-ok-btn');
+  const cancelBtn = document.getElementById('custom-confirm-cancel-btn');
+  const closeBtn = document.getElementById('close-custom-confirm-modal');
+  if (!modal) { if (confirm(message)) onConfirm(); return; }
+  msgEl.innerHTML = message;
+  const cleanup = () => { modal.style.display = 'none'; };
+  const handleOk = () => { cleanup(); onConfirm(); };
+  const handleCancel = () => { cleanup(); };
+  const newOk = okBtn.cloneNode(true);
+  const newCancel = cancelBtn.cloneNode(true);
+  const newClose = closeBtn.cloneNode(true);
+  okBtn.parentNode.replaceChild(newOk, okBtn);
+  cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
+  if(closeBtn) closeBtn.parentNode.replaceChild(newClose, closeBtn);
+  newOk.addEventListener('click', handleOk);
+  newCancel.addEventListener('click', handleCancel);
+  if(newClose) newClose.addEventListener('click', handleCancel);
+  modal.style.display = 'flex';
+};
+
 (function () {
   'use strict';
   const API_BASE = '';
@@ -455,7 +478,7 @@ function updateUI() {
       if (activity === 'keys') {
         if (searchSection) searchSection.style.display = 'block';
         if (actionsSection) actionsSection.style.display = 'block';
-        if (peopleSection) peopleSection.style.display = 'block';
+        if (peopleSection) peopleSection.style.display = (typeof getPeopleWithKeys === 'function' && getPeopleWithKeys().length > 0) ? 'block' : 'none';
         if (historySectionEl && historySectionEl.style.display === 'block') historySectionEl.style.display = 'block';
         if (accessSection) accessSection.style.display = 'none';
         // Close zone modal when switching to keys
@@ -1203,6 +1226,7 @@ function showValidationErrors(errors, options = {}) {
    }
 
     function openAddressMap(address) {
+      if (address && !address.toLowerCase().includes("\u0447\u0435\u0440\u043A\u0430\u0441\u0438")) { address = address + ", \u0427\u0435\u0440\u043A\u0430\u0441\u0438"; }
       if (!address) {
         alert('Адрес не найден');
         return;
@@ -1309,7 +1333,7 @@ function showValidationErrors(errors, options = {}) {
               <div class="address-card__actions">
                 <button class="address-card__edit-btn" data-edit-idx="${idx}" title="Редактировать">✎</button>
                 <button class="address-card__delete-btn" data-delete-idx="${idx}" title="Удалить">🗑</button>
-                <button class="address-card__map-btn-accent">🗺️</button>
+                <button class="address-card__map-btn-accent" title="Прокласти маршрут" style="display:inline-flex; align-items:center; justify-content:center; color: #6ee7b7;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg></button>
                 <button class="address-card__expand-btn" data-expand="${idx}" title="Подробнее">▲</button>
               </div>
              </div>
@@ -1360,9 +1384,9 @@ function showValidationErrors(errors, options = {}) {
 
             if (isPhone) {
               // Если это телефон, предлагаем позвонить
-              if (confirm(`Позвонить по номеру ${code}?`)) {
+              showCustomConfirm(`Позвонить по номеру <strong style="color: #38bdf8;">${code}</strong>?`, () => {
                 window.location.href = `tel:${phoneNumber}`;
-              }
+              });
             } else {
               // Иначе копируем в буфер обмена
               const copyToClipboard = (text) => {
@@ -1444,6 +1468,11 @@ function showValidationErrors(errors, options = {}) {
   }
 
    function showZoneAccessEdit(addNew = false, editIdx = -1) {
+  setTimeout(() => {
+    window.autoResizeInput(document.getElementById('access-form-address'));
+    window.autoResizeInput(document.getElementById('access-form-code'));
+  }, 10);
+
      // Save current mode for cancel button
      currentFormMode = { addNew, editIdx };
 
@@ -2461,52 +2490,44 @@ saveZoneAccessData();
   }
 
   function createBundleCommentEditor(bundleId, currentComment, options = {}) {
-    const showCancel = options.showCancel !== false;
     const editor = document.createElement('div');
     editor.className = 'bundle-comment-editor';
 
     const input = document.createElement('input');
     input.type = 'text';
+    input.autocomplete = 'off';
+    input.setAttribute('data-lpignore', 'true');
+    input.setAttribute('data-form-type', 'other');
     input.className = 'bundle-comment-editor__input';
     input.placeholder = 'Комментарий к связке';
     input.value = currentComment || '';
 
-    const saveBtn = document.createElement('button');
-    saveBtn.type = 'button';
-    saveBtn.className = 'bundle-comment-editor__save';
-    saveBtn.textContent = 'Сохранить';
-
-    saveBtn.addEventListener('click', async () => {
-      const nextComment = input.value.trim();
-      await saveComment(bundleId, nextComment);
+    // Auto-resize logic
+    input.addEventListener('input', () => {
+      if (window.autoResizeInput) window.autoResizeInput(input);
     });
+    setTimeout(() => {
+      if (window.autoResizeInput) window.autoResizeInput(input);
+    }, 10);
 
+    // Save on blur or Enter
+    const save = async () => {
+      const nextComment = input.value.trim();
+      if (nextComment !== (currentComment || '').trim()) {
+        await saveComment(bundleId, nextComment);
+        currentComment = nextComment; // prevent double-save
+      }
+    };
+
+    input.addEventListener('blur', save);
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        saveBtn.click();
-      }
-      if (showCancel && e.key === 'Escape') {
-        e.preventDefault();
-        cancelBtn.click();
+        input.blur(); // Triggers blur which triggers save
       }
     });
 
     editor.appendChild(input);
-    editor.appendChild(saveBtn);
-
-    let cancelBtn = null;
-    if (showCancel) {
-      cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'bundle-comment-editor__cancel';
-      cancelBtn.textContent = 'Отмена';
-      cancelBtn.addEventListener('click', () => {
-        input.value = currentComment || '';
-      });
-      editor.appendChild(cancelBtn);
-    }
-
     return editor;
   }
 
@@ -3002,7 +3023,11 @@ saveZoneAccessData();
       chip.addEventListener('click', () => {
         selectedPerson = selectedPerson === name ? null : name;
         renderPeople();
-        renderViewPanel();
+        if (selectedPerson) {
+          renderViewPanel();
+        } else {
+          viewPanel.style.display = 'none';
+        }
       });
       personDiv.appendChild(chip);
       peopleList.appendChild(personDiv);
@@ -3010,6 +3035,8 @@ saveZoneAccessData();
   }
 
   function renderViewPanel() {
+    const countState = Object.keys(state).length;
+    console.log("RENDER VIEW PANEL RUNNING. selectedPerson:", selectedPerson, "state keys count:", countState);
     if (!viewPanel || !viewPersonName || !viewKeysInfo || !viewBundles || !viewButtons) return;
 
     if (!selectedPerson) {
@@ -3089,14 +3116,35 @@ saveZoneAccessData();
       return;
     }
 
-    // По умолчанию помечаем все связки для возврата
-    selectedReturnBundleIds = new Set(personBundles.map((b) => b.bundleId));
+    // Сохраняем состояние чекбоксов при SSE-обновлениях
+    if (window.lastSelectedPerson !== selectedPerson) {
+      window.lastSelectedPerson = selectedPerson;
+      window.seenBundlesForSelectedPerson = new Set(personBundles.map(b => b.bundleId));
+      selectedReturnBundleIds = new Set(window.seenBundlesForSelectedPerson);
+    } else {
+      // Если у пользователя появились новые связки, добавляем их в seen и сразу помечаем
+      personBundles.forEach(b => {
+        if (!window.seenBundlesForSelectedPerson.has(b.bundleId)) {
+          window.seenBundlesForSelectedPerson.add(b.bundleId);
+          selectedReturnBundleIds.add(b.bundleId);
+        }
+      });
+      // Очищаем удаленные связки
+      const currentBundleIds = new Set(personBundles.map(b => b.bundleId));
+      for (const id of window.seenBundlesForSelectedPerson) {
+        if (!currentBundleIds.has(id)) {
+          window.seenBundlesForSelectedPerson.delete(id);
+          selectedReturnBundleIds.delete(id);
+        }
+      }
+    }
 
     // Проверяем, может ли текущий пользователь возвращать ключи
     const canReturn = isAdmin() || (currentUser && selectedPerson === currentUser.name);
 
     if (canReturn) {
-      viewKeysInfo.textContent = `Всего: ${personBundles.length} связок. Выбери, какие вернуть:`;
+      console.log("RENDER VIEW PANEL RUNNING", personBundles.length);
+    viewKeysInfo.textContent = `Всего: ${personBundles.length} связок. Выбери, какие вернуть:`;
     } else {
       viewKeysInfo.textContent = `Всего связок: ${personBundles.length}`;
     }
@@ -3153,7 +3201,7 @@ saveZoneAccessData();
     const returnBtn = document.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'btn btn-return';
-    returnBtn.textContent = 'Вернуть выбранные';
+    returnBtn.textContent = 'Вернуть';
     returnBtn.addEventListener('click', async () => {
       const bundleIds = Array.from(selectedReturnBundleIds);
       if (!bundleIds.length) {
@@ -3167,6 +3215,74 @@ saveZoneAccessData();
     });
     
     const returnAllBtn = document.createElement('button');
+    
+    const transferBtn = document.createElement('button');
+    transferBtn.type = 'button';
+    transferBtn.className = 'btn btn-primary';
+    
+    transferBtn.textContent = 'Передать';
+    transferBtn.addEventListener('click', () => {
+      const bundleIds = Array.from(selectedReturnBundleIds);
+      if (!bundleIds.length) {
+        alert('Выберите связки для передачи');
+        return;
+      }
+      window.currentTransferBundleIds = bundleIds;
+      document.getElementById("transfer-person-select").innerHTML = '';
+      
+      const availablePeople = people.filter(p => p.name !== selectedPerson);
+      if (availablePeople.length === 0) {
+        alert('Нет других сотрудников для передачи');
+        return;
+      }
+      
+      availablePeople.forEach(p => {
+        const option = document.createElement('option');
+        option.value = p.name;
+        option.textContent = p.name;
+        document.getElementById("transfer-person-select").appendChild(option);
+      });
+      
+      const bundlesListEl = document.getElementById("transfer-bundles-list");
+      if (bundlesListEl) {
+        bundlesListEl.innerHTML = '';
+        // Показываем ВСЕ связки сотрудника
+        personBundles.forEach(b => {
+          const item = document.createElement('div');
+          item.className = 'view-bundle-item';
+          item.style.background = 'none';
+          item.style.border = 'none';
+          item.style.padding = '0.25rem 0';
+          
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.value = b.bundleId;
+          // Отмечаем только те, которые были выбраны в главном окне
+          checkbox.checked = bundleIds.includes(b.bundleId);
+          
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) {
+              if (!window.currentTransferBundleIds.includes(b.bundleId)) {
+                window.currentTransferBundleIds.push(b.bundleId);
+              }
+            } else {
+              window.currentTransferBundleIds = window.currentTransferBundleIds.filter(id => id !== b.bundleId);
+            }
+          });
+          
+          const label = document.createElement('span');
+          label.className = 'view-bundle-label';
+          label.textContent = `${b.zoneName} — ТКД ${b.tkdRange}`;
+          
+          item.appendChild(checkbox);
+          item.appendChild(label);
+          bundlesListEl.appendChild(item);
+        });
+      }
+      
+      document.getElementById("transfer-modal").style.display = "flex";
+    });
+
     returnAllBtn.type = 'button';
     returnAllBtn.className = 'btn btn-return';
     returnAllBtn.textContent = 'Вернуть все';
@@ -3197,6 +3313,7 @@ saveZoneAccessData();
     if (canReturn) {
       viewButtons.appendChild(returnBtn);
       viewButtons.appendChild(returnAllBtn);
+      viewButtons.appendChild(transferBtn);
     }
     viewButtons.appendChild(closeBtn);
   }
@@ -3249,6 +3366,7 @@ saveZoneAccessData();
     renderBundleSelect();
     updateSelectedBundlesDisplay();
     renderPeople();
+    if (selectedPerson) renderViewPanel();
     renderOverdueNotification();
     updateHistoryPersonFilter();
     renderHistory();
@@ -3423,7 +3541,7 @@ saveZoneAccessData();
           <div class="address-card__info">
             <span class="address-card__pin">📌</span>
             <span class="address-card__street">${escapeHtml(formatAddress(addr.address))}</span>
-            <span class="address-card__zone-label" style="font-size: 0.85em; color: #666; margin-left: 0.5em;">${escapeHtml(item.zoneName)}</span>
+            <span class="address-card__zone-label" style="font-size: 0.85em; color: #666; margin-left: 0.5em;">${escapeHtml(item.zoneName)}</span><button class="address-card__map-btn-accent" style="background:none; border:none; padding:0; margin-left: 8px; color: #6ee7b7; cursor: pointer;" title="Прокласти маршрут"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg></button>
           </div>
           ${accessHtml ? `<div class="address-card__access">${accessHtml}</div>` : ''}
         </div>
@@ -3434,6 +3552,79 @@ saveZoneAccessData();
 
       accessAddressSearchResults.appendChild(el);
     });
+
+
+accessAddressSearchResults.querySelectorAll('.address-card__map-btn-accent').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const card = btn.closest('.address-card');
+    const streetSpan = card ? card.querySelector('.address-card__street') : null;
+    const address = streetSpan ? streetSpan.textContent.trim() : null;
+    if (address) {
+      openAddressMap(address);
+    }
+  });
+});
+
+accessAddressSearchResults.querySelectorAll('.address-card__phone').forEach(el => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const code = el.dataset.code;
+            if (!code) return;
+
+            // Проверяем, является ли код телефонным номером
+            const phoneMatch = code.match(/(?:\+?\d[\d\s()-]{7,}\d)|(?:\b\d{9,}\b)/);
+            const phoneNumber = phoneMatch ? phoneMatch[0].replace(/[^\d+]/g, '') : '';
+            const digitsOnly = phoneNumber.replace(/\D/g, '');
+            const isPhone = digitsOnly.length >= 9;
+
+            if (isPhone) {
+              // Если это телефон, предлагаем позвонить
+              showCustomConfirm(`Позвонить по номеру <strong style="color: #38bdf8;">${code}</strong>?`, () => {
+                window.location.href = `tel:${phoneNumber}`;
+              });
+            } else {
+              // Иначе копируем в буфер обмена
+              const copyToClipboard = (text) => {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(text).then(() => {
+                    showToast(`Код "${text}" скопирован`);
+                  }).catch(() => {
+                    fallbackCopyTextToClipboard(text);
+                  });
+                } else {
+                  fallbackCopyTextToClipboard(text);
+                }
+              };
+
+              const fallbackCopyTextToClipboard = (text) => {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.top = '0';
+                textArea.style.left = '0';
+                textArea.style.width = '2em';
+                textArea.style.height = '2em';
+                textArea.style.padding = '0';
+                textArea.style.border = 'none';
+                textArea.style.outline = 'none';
+                textArea.style.boxShadow = 'none';
+                textArea.style.background = 'transparent';
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                  document.execCommand('copy');
+                  showToast(`Код "${text}" скопирован`);
+                } catch (err) {
+                  showToast('Не удалось скопировать код');
+                }
+                document.body.removeChild(textArea);
+              };
+
+              copyToClipboard(code);
+            }
+        });
+      });
 
     accessAddressSearchResults.style.display = '';
   }
@@ -3923,3 +4114,83 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
 
 
 
+
+
+// --- Auto-resize logic ---
+window.autoResizeInput = function(input) {
+  if (!input) return;
+  let ghost = document.getElementById('input-ghost-measurer');
+  if (!ghost) {
+    ghost = document.createElement('span');
+    ghost.id = 'input-ghost-measurer';
+    ghost.style.position = 'absolute';
+    ghost.style.visibility = 'hidden';
+    ghost.style.whiteSpace = 'pre';
+    ghost.style.top = '-9999px';
+    document.body.appendChild(ghost);
+  }
+  const styles = window.getComputedStyle(input);
+  ghost.style.fontFamily = styles.fontFamily;
+  ghost.style.fontSize = styles.fontSize;
+  ghost.style.fontWeight = styles.fontWeight;
+  ghost.style.letterSpacing = styles.letterSpacing;
+  
+  ghost.textContent = input.value || input.placeholder || '';
+  
+  const paddingLeft = parseFloat(styles.paddingLeft) || 0;
+  const paddingRight = parseFloat(styles.paddingRight) || 0;
+  const extraPadding = 12; // "с небольшим отступом"
+  
+  // Enforce a minimum width so it doesn't look too tiny
+  let minWidth = 140;
+  
+  const newWidth = Math.max(minWidth, ghost.offsetWidth + paddingLeft + paddingRight + extraPadding); 
+  
+  // Set width inline
+  input.style.width = newWidth + 'px';
+  
+  // If it's wrapped in input-with-icon, resize the wrapper too
+  const wrapper = input.closest('.input-with-icon');
+  if (wrapper) {
+    wrapper.style.width = newWidth + 'px';
+  }
+};
+
+document.addEventListener('input', (e) => {
+  if (e.target.matches('#access-form-address, #access-form-code, #modal-add-address, #modal-add-code')) {
+    window.autoResizeInput(e.target);
+  }
+});
+// --- End Auto-resize logic ---
+
+// --- Transfer Modal Logic ---
+document.addEventListener('DOMContentLoaded', () => {
+  const transferModal = document.getElementById('transfer-modal');
+  const closeTransferModal = document.getElementById('close-transfer-modal');
+  const transferPersonSelect = document.getElementById('transfer-person-select');
+  const transferCancelBtn = document.getElementById('transfer-cancel-btn');
+  const transferConfirmBtn = document.getElementById('transfer-confirm-btn');
+
+  if (closeTransferModal) closeTransferModal.addEventListener('click', () => transferModal.style.display = 'none');
+  if (transferCancelBtn) transferCancelBtn.addEventListener('click', () => transferModal.style.display = 'none');
+  
+  if (transferConfirmBtn) transferConfirmBtn.addEventListener('click', async () => {
+    const targetName = transferPersonSelect.value;
+    if (!targetName) return alert('Выберите сотрудника');
+    if (!window.currentTransferBundleIds || !window.currentTransferBundleIds.length) return alert('Выберите хотя бы одну связку для передачи');
+    
+    transferModal.style.display = 'none';
+    
+    // Возвращаем ключи
+    const returnPromises = window.currentTransferBundleIds.map(id => returnKey(id, false, true));
+    await Promise.allSettled(returnPromises);
+    
+    // Выдаем ключи новому сотруднику
+    const takePromises = window.currentTransferBundleIds.map(id => takeKey(id, targetName, false, true));
+    await Promise.allSettled(takePromises);
+    
+    window.selectedPerson = null;
+    if (typeof renderPeople === 'function') renderPeople();
+    if (typeof renderViewPanel === 'function') renderViewPanel();
+  });
+});

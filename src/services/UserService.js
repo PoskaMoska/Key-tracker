@@ -17,6 +17,18 @@ class UserService {
     return await User.delete(id);
   }
 
+  static async getPassword(id) {
+    const User = require('../db/models/User');
+    const database = require('../db/database');
+    if (database.isPostgreSQL()) {
+      const result = await database.query('SELECT plain_password FROM users WHERE id = $1', [id]);
+      return result.rows.length > 0 ? result.rows[0].plain_password : null;
+    } else {
+      const user = User.memoryUsers.get(Number(id));
+      return user ? user.plainPassword : null;
+    }
+  }
+
   static async changePassword(id, newPassword) {
     return await User.changePassword(id, newPassword);
   }

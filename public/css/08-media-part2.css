@@ -1,0 +1,615 @@
+/* md: Планшеты и маленькие экраны (≤768px) */
+@media (max-width: 768px) {
+  body {
+    overflow-x: hidden;
+  }
+
+  /* md: Container */
+  .container {
+    padding: 0.75rem;
+    padding-left: calc(0.75rem + var(--safe-left));
+    padding-right: calc(0.75rem + var(--safe-right));
+    padding-bottom: calc(0.75rem + var(--safe-bottom));
+  }
+
+  /* md: Header */
+  .header-row {
+    align-items: flex-start;
+  }
+
+  .header-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .logo,
+  .tagline {
+    overflow-wrap: anywhere;
+  }
+
+  /* md: Flex rows wrap */
+  .search-row,
+  .access-search-row,
+  .inline-row,
+  .person-select-row,
+  .history-filter,
+  .zone-form-actions,
+  .zone-form-actions--global {
+    flex-wrap: wrap;
+  }
+
+  /* md: Inputs full width */
+  .search-input,
+  .access-search-input,
+  .history-person-select,
+  #zone-select,
+  #person-name,
+  #quick-bundle-select,
+  #bundle-search,
+  #history-bundle-filter {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .search-input-wrapper .address-search-input {
+    width: 100%;
+  }
+
+  .field {
+    min-width: 0;
+  }
+
+  /* md: Action panel */
+  .action-panel {
+    gap: 0.9rem;
+  }
+
+  .action-row--buttons {
+    margin-top: 0.25rem;
+  }
+
+  /* md: Buttons grid */
+  
+
+  .buttons .btn {
+    width: 100%;
+  }
+
+  /* md: Selected bundles */
+  .selected-bundles {
+    padding: 0.75rem;
+  }
+
+  .selected-bundles__list {
+    margin: 0;
+  }
+
+  .selected-bundles__item {
+    max-width: 100%;
+    border-radius: 14px;
+    padding: 0.45rem 0.65rem;
+  }
+
+  .bundle-label {
+    overflow-wrap: anywhere;
+  }
+
+  .bundle-list {
+    max-height: 280px;
+  }
+
+  /* md: View panel */
+  .view-panel .card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* md: Access section */
+  .access-section {
+    width: 100%;
+  }
+
+  .access-search-section {
+    width: 100%;
+  }
+
+  .access-search-row {
+    align-items: stretch;
+  }
+
+  #btn-add-address-all-zones {
+    align-self: stretch;
+    width: 48px !important;
+    height: auto !important;
+    min-height: 44px;
+  }
+
+  .access-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .zone-btn {
+    width: 100%;
+  }
+
+  .search-results,
+  .bundle-list,
+  .history-list {
+    max-width: 100%;
+  }
+
+  /* md: Zone modal */
+  .zone-modal,
+  .modal-add-zone {
+    width: min(100vw - 1rem, 680px);
+    max-width: min(100vw - 1rem, 680px);
+    max-height: 92vh;
+    margin: 0.5rem;
+  }
+
+  .zone-modal .modal-body,
+  .modal-add-zone .modal-body {
+    padding: 0.9rem 0.9rem 1.2rem;
+  }
+
+  .zone-modal-header,
+  .zone-modal-footer {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .zone-addresses-container,
+  .zone-edit-form,
+  .zone-edit-form--global {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .zone-addresses-container {
+    gap: 0.9rem;
+    align-items: stretch;
+  }
+
+  .zone-edit-form {
+    padding: 1rem;
+    max-width: none;
+  }
+
+  .zone-edit-form .field,
+  .zone-edit-form .input-with-icon,
+  .zone-edit-form--global .field,
+  .zone-edit-form--global .input-with-icon,
+  #access-form-address,
+  #access-form-code,
+  .modal-add-zone-input,
+  .tkd-actions-row {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .zone-form-actions,
+  .zone-form-actions--global {
+    width: 100%;
+    gap: 0.6rem;
+  }
+
+  #zone-access-modal .zone-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    margin-top: 0.35rem;
+    padding: 0.85rem;
+    border-top: 1px solid rgba(71, 85, 105, 0.52);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.98));
+    box-shadow: 0 -12px 28px rgba(2, 6, 23, 0.24);
+    backdrop-filter: blur(12px);
+  }
+
+  /* md: Zone form buttons */
+  .zone-edit-form .btn,
+  .tkd-add-row-btn {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 calc(50% - 0.3rem);
+  }
+
+  .voice-input-btn--actions,
+  .voice-input-btn--standalone {
+    flex: 0 0 44px;
+  }
+
+  /* md: Address cards */
+  .address-card {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .address-card__header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.85rem;
+  }
+
+  .address-card__info,
+  .address-card__access,
+  .address-card__actions {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .address-card__info {
+    gap: 0.4rem;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .address-card__street {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    flex: 1 1 100%;
+  }
+
+  .address-card__access {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .address-card__access-item {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .address-card__access-text {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .address-card__actions {
+    margin-left: 0;
+    justify-content: flex-start;
+    flex: 1 1 100%;
+  }
+
+  .address-card__chip {
+    white-space: normal;
+  }
+
+  .address-card__details {
+    padding: 0 0.85rem 0.85rem;
+  }
+
+  /* md: Activity menu */
+  .activity-menu {
+    left: 0.75rem;
+    right: auto;
+    top: 64px;
+    width: max-content;
+    min-width: 0;
+    max-width: calc(100vw - 1.5rem);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .activity-menu-btn {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 0.6rem 0.8rem;
+    gap: 0.5rem;
+  }
+}
+/* md: end */
+
+/* sm: Мобильные телефоны — компактные зоны и адреса */
+@media (max-width: 480px) {
+  body {
+    overflow-x: hidden;
+  }
+
+  /* sm: Container */
+  .container {
+    padding: 0.5rem;
+    padding-left: calc(0.5rem + var(--safe-left));
+    padding-right: calc(0.5rem + var(--safe-right));
+    padding-bottom: calc(0.5rem + var(--safe-bottom));
+  }
+
+  /* sm: Header */
+  .header {
+    padding: 0.5rem 0;
+    padding-top: calc(0.5rem + var(--safe-top));
+  }
+
+  .header-row {
+    gap: 0.5rem;
+  }
+
+  .mobile-menu-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .logo {
+    font-size: 1.1rem;
+  }
+
+  .activity-menu {
+    max-width: calc(100vw - 1rem);
+    padding: 0.6rem;
+    gap: 0.4rem;
+  }
+
+  .activity-menu-btn {
+    padding: 0.55rem 0.7rem;
+    font-size: 0.92rem;
+  }
+
+  .tagline {
+    font-size: 0.72rem;
+  }
+
+  /* sm: Card */
+  .card {
+    padding: 0.9rem;
+  }
+
+  .search-label,
+  .field label {
+    font-size: 0.8rem;
+  }
+
+  .search-section {
+    margin-bottom: 0.75rem;
+  }
+
+  .bundle-item,
+  .history-item,
+  .person-chip {
+    border-radius: 10px;
+  }
+
+  /* sm: Buttons column */
+  .view-buttons,
+  .return-buttons,
+  .modal-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .view-buttons .btn,
+  .return-buttons .btn,
+  .modal-actions .btn {
+    width: 100%;
+  }
+
+  /* sm: Person select */
+  .person-select-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .person-select-row .btn-manage {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .access-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .access-search-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding-left: 0.5rem;
+  }
+
+  .access-search-row .search-input-wrapper {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  .access-search-row .access-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  #btn-add-address-all-zones {
+    flex-shrink: 0;
+    width: 44px !important;
+    min-width: 44px;
+  }
+
+  .access-admin-log-toggle {
+    flex-shrink: 0;
+    min-width: 60px;
+    width: auto;
+  }
+
+  .zone-modal,
+  .modal-add-zone,
+  .modal {
+    width: calc(100vw - 0.5rem);
+    max-width: calc(100vw - 0.5rem);
+    margin: 0.25rem;
+    border-radius: 14px;
+  }
+
+  .zone-modal-title h3,
+  .modal-header h3 {
+    font-size: 1rem;
+  }
+
+  .zone-modal-close,
+  .modal-close {
+    flex: 0 0 auto;
+  }
+
+  .zone-edit-form {
+    gap: 0.9rem;
+    padding: 0.85rem;
+    border-radius: 20px;
+  }
+
+  .zone-tkd-field {
+    padding: 0.9rem;
+  }
+
+  .zone-form-actions,
+  .zone-form-actions--global,
+  .tkd-actions-row {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  #zone-access-modal .zone-form-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px;
+    gap: 0.6rem;
+    padding: 0.75rem;
+  }
+
+  .zone-edit-form .btn,
+  .tkd-add-row-btn {
+    flex: 1 1 100%;
+  }
+
+  .zone-form-actions .btn-back,
+  .zone-form-actions--global .btn-back {
+    flex: 1 1 100%;
+  }
+
+  .zone-form-actions .btn-take,
+  .zone-form-actions--global .btn-take {
+    flex: 1 1 100%;
+  }
+
+  .voice-input-btn--actions,
+  .voice-input-btn--standalone,
+  .voice-input-btn {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+
+  #zone-access-modal .zone-form-actions .voice-input-btn--standalone {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+  }
+
+  .address-card__header {
+    flex-wrap: wrap;
+    padding: 0.8rem;
+  }
+
+  .address-card__details {
+    padding: 0 0.8rem 0.8rem;
+  }
+
+  .address-card__street {
+    font-size: 0.95rem;
+    white-space: normal;
+  }
+
+  .address-card__access-item {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .address-card__chip {
+    font-size: 0.78rem;
+  }
+
+  .address-card__tkd-list {
+    gap: 0.5rem;
+  }
+
+  .address-card__actions button,
+  .address-card__map-btn,
+  .address-card__map-btn-accent,
+  .address-card__expand-btn,
+  .address-card__edit-btn,
+  .address-card__delete-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  #btn-add-address,
+  #btn-add-address-all-zones {
+    width: 48px;
+    height: 48px;
+  }
+
+  .login-card {
+    max-width: none;
+    width: 100%;
+    padding: 1rem;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+@keyframes take-glow-fade {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  20% { opacity: 0.7; }
+  32% { opacity: 1; }
+  44% { opacity: 0.7; }
+  56% { opacity: 1; }
+  68% { opacity: 0.7; }
+  80% { opacity: 1; }
+  92% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+
+#take-glow-overlay {
+  position: fixed;
+  inset: -20px;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  z-index: 99999;
+  background: transparent;
+  box-shadow: inset 0 0 24px 40px rgba(0, 150, 255, 0.3);
+  animation: take-glow-fade 2.5s ease-in-out forwards;
+}
+
+@keyframes return-glow-fade {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  20% { opacity: 0.7; }
+  32% { opacity: 1; }
+  44% { opacity: 0.7; }
+  56% { opacity: 1; }
+  68% { opacity: 0.7; }
+  80% { opacity: 1; }
+  92% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+
+#return-glow-overlay {
+  position: fixed;
+  inset: -20px;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  z-index: 99999;
+  background: transparent;
+  box-shadow: inset 0 0 24px 40px rgba(255, 50, 50, 0.3);
+  animation: return-glow-fade 2.5s ease-in-out forwards;
+}
+/* sm: end */

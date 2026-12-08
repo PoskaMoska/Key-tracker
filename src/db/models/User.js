@@ -38,6 +38,7 @@ class User {
         isAdmin: u.isAdmin,
         role: u.isAdmin ? 'ADMIN' : 'USER',
         passwordHash: passwordHash,
+        plainPassword: u.password,
         loginCount: 0
       });
     }
@@ -169,14 +170,14 @@ class User {
     if (database.isPostgreSQL()) {
       const passwordHash = await bcrypt.hash(password, 10);
       const query = `
-        INSERT INTO users (name, phone, password_hash, is_admin, role)
-        VALUES ($1, $2, $3, $4, $5)
+        INSERT INTO users (name, phone, password_hash, plain_password, is_admin, role)
+        VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING *
       `;
       let result;
       try {
         result = await database.query(query, [
-          name, phone, passwordHash, isAdmin, isAdmin ? 'ADMIN' : 'USER'
+          name, phone, passwordHash, password || null, isAdmin, isAdmin ? 'ADMIN' : 'USER'
         ]);
       } catch (error) {
         if (this.isDuplicateNameError(error)) {
@@ -339,12 +340,14 @@ class User {
 
     if (database.isPostgreSQL()) {
       const passwordHash = await bcrypt.hash(newPassword, 10);
-      const query = 'UPDATE users SET password_hash = $1 WHERE id = $2';
-      await database.query(query, [passwordHash, userId]);
+      const query = 'UPDATE users SET password_hash = $1, plain_password = $2 WHERE id = $3';
+      await database.query(query, [passwordHash, newPassword, userId]);
     } else {
       const user = this.memoryUsers.get(userId);
       if (user) {
         user.passwordHash = await bcrypt.hash(newPassword, 10);
+        user.plainPassword = newPassword;
+        user.plainPassword = newPassword;
       }
     }
   }

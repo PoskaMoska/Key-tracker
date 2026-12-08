@@ -1,0 +1,907 @@
+/* Access zones */
+.access-search-section {
+  margin-bottom: 1rem;
+}
+
+.actions-section,
+.access-section {
+  position: relative;
+}
+
+.access-section {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.access-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  justify-content: stretch;
+}
+
+.zone-btn {
+  min-height: 48px;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid rgba(52, 65, 85, 0.85);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.75);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.2s, border-color 0.2s;
+}
+
+.zone-btn:hover {
+  background: rgba(14, 165, 233, 0.12);
+  border-color: rgba(14, 165, 233, 0.5);
+  transform: translateY(-1px);
+}
+
+.fab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #0284c7);
+  color: #fff;
+  box-shadow: 0 12px 24px rgba(2, 132, 199, 0.3);
+  cursor: pointer;
+  transition: transform 0.12s, filter 0.2s;
+}
+
+.fab-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.fab-btn--secondary {
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  color: #dbeafe;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.32);
+}
+
+.fab-btn--secondary:hover {
+  filter: brightness(1.12);
+}
+
+.fab-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+/* Zone modal */
+.modal--small {
+  max-width: 420px;
+}
+
+.zone-modal {
+  width: fit-content;
+  min-width: auto;
+  max-width: min(96vw, 1400px);
+  max-height: 88vh;
+  background: #0f172a;
+  color: var(--text);
+  border: 1px solid rgba(52, 65, 85, 0.9);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
+}
+
+.zone-modal-header,
+.zone-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(52, 65, 85, 0.8);
+}
+
+.zone-modal-footer {
+  border-top: 1px solid rgba(52, 65, 85, 0.8);
+  border-bottom: none;
+  min-height: 24px;
+}
+
+.controls {
+  width: 100%;
+  min-height: 1px;
+}
+
+.zone-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.zone-modal-title h3 {
+  margin: 0;
+  color: var(--text);
+}
+
+.zone-icon {
+  font-size: 1.2rem;
+}
+
+.zone-modal-close {
+  width: 36px;
+  height: 36px;
+  margin: 0.15rem 0.15rem 0 0.5rem;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  color: #fff;
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+
+.zone-modal .modal-body {
+  position: relative;
+  padding: 1rem 1.25rem 1.5rem;
+}
+
+#btn-add-address {
+  margin: 0.35rem 0 0 0.35rem;
+}
+
+#zone-access-modal.zone-modal--empty .zone-modal-close {
+  margin: 0.45rem 0.45rem 0 0.8rem;
+}
+
+#zone-access-modal.zone-modal--empty #btn-add-address {
+  margin: 0.75rem 0.45rem 0.45rem 0.75rem;
+}
+
+.zone-addresses-container {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-width: 100%;
+  gap: 1.35rem;
+}
+
+.zone-addresses-header,
+.zone-header {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 0.25rem;
+}
+}
+
+.zone-empty {
+  display: grid;
+  place-items: center;
+  gap: 0.4rem;
+  min-height: 260px;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  text-align: center;
+}
+
+.zone-empty-icon {
+  font-size: 2rem;
+}
+
+.zone-empty-text {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.zone-empty-hint {
+  color: var(--text-muted);
+}
+
+/* Address cards */
+.address-card {
+  border: 1px solid rgba(29, 78, 137, 0.72);
+  border-radius: 14px;
+  background: transparent;
+  overflow: hidden;
+  margin-bottom: 0.85rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.address-card.search-result-address-card {
+  cursor: pointer;
+}
+
+.address-card__header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem;
+}
+
+.address-card__info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+
+.address-card__index {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.address-card__pin {
+  flex: 0 0 auto;
+}
+
+.address-card__street {
+  font-weight: 700;
+  color: #fff;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.address-card__zone-label {
+  color: var(--text-muted);
+}
+
+.address-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.address-card__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.address-card__chip--code {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(14, 165, 233, 0.28);
+}
+
+.address-card__chip--entrance,
+.address-card__chip--floor {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.address-card__chip-icon {
+  opacity: 0.9;
+}
+
+.address-card__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.address-card__actions button,
+.address-card__map-btn,
+.address-card__map-btn-accent,
+.address-card__expand-btn,
+.address-card__edit-btn,
+.address-card__delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 0;
+  line-height: 0;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.12s;
+}
+
+.address-card__actions button::before,
+.address-card__map-btn::before,
+.address-card__map-btn-accent::before,
+.address-card__expand-btn::before,
+.address-card__edit-btn::before,
+.address-card__delete-btn::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 16px 16px;
+  opacity: 0.96;
+}
+
+.address-card__edit-btn::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230ea5e9' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E");
+}
+
+.address-card__delete-btn::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef4444' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M8 6V4h8v2'/%3E%3Cpath d='M19 6l-1 14H6L5 6'/%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3C/svg%3E");
+}
+
+.address-card__map-btn::before,
+.address-card__map-btn-accent::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239BF0CC' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z'/%3E%3Cpath d='M9 4v14'/%3E%3Cpath d='M15 6v14'/%3E%3C/svg%3E");
+}
+
+.address-card__expand-btn::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F3F6FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+}
+
+.address-card__expand-btn.collapsed::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F3F6FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.address-card__actions button:hover,
+.address-card__map-btn:hover,
+.address-card__map-btn-accent:hover,
+.address-card__expand-btn:hover,
+.address-card__edit-btn:hover,
+.address-card__delete-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-1px);
+}
+
+.address-card__map-btn-accent {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(14, 165, 233, 0.3);
+}
+
+.address-card__edit-btn {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.address-card__delete-btn {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+.address-card__access {
+  display: flex;
+  flex-direction: row;
+  gap: 0.45rem;
+  min-width: 0;
+  align-self: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.address-card__access-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: auto;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(14, 165, 233, 0.22);
+  color: var(--text);
+  flex: 0 0 auto;
+}
+
+.address-card__access-icon {
+  flex: 0 0 auto;
+  opacity: 0.95;
+}
+
+.address-card__access-text {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.address-card__details {
+  display: none;
+  padding: 0 1rem 1rem;
+  border-top: 1px solid rgba(52, 65, 85, 0.65);
+}
+
+.address-card.expanded .address-card__details {
+  display: block;
+}
+
+.address-card__tree,
+.address-card__access-info {
+  margin-top: 0.75rem;
+}
+
+.address-card__tkd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.8rem;
+}
+
+.address-card__tkd-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+
+.address-card__tkd-separator {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.address-card__tkd-empty {
+  padding-top: 0.8rem;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.address-card__phone {
+  cursor: pointer;
+}
+
+.entrance-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(14, 165, 233, 0.35);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.tkd-text {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+}
+
+.tkd-code {
+  font-weight: 700;
+  color: #fff;
+}
+
+.tkd-place {
+  color: var(--text-muted);
+}
+
+/* Zone form */
+.zone-edit-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.1rem;
+  padding: 1.2rem;
+  width: fit-content;
+  border: 1px solid rgba(96, 117, 151, 0.42);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(20, 31, 50, 0.96), rgba(11, 18, 32, 0.98));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 0 0 1px rgba(14, 165, 233, 0.06),
+    0 18px 38px rgba(2, 6, 23, 0.34);
+}
+
+.zone-edit-form .field {
+  width: auto;
+  margin-bottom: 0;
+}
+
+.modal-add-zone {
+  width: fit-content;
+  min-width: auto;
+}
+
+.modal-add-zone .modal-body {
+  padding: 1rem 1.25rem 1.5rem;
+}
+
+.zone-edit-form--global {
+  width: fit-content;
+}
+
+.zone-edit-form--global .field,
+.zone-edit-form--global .input-with-icon {
+  width: 310px;
+  max-width: 100%;
+}
+
+.modal-add-zone-input {
+  width: 110px;
+  max-width: 100%;
+}
+
+.zone-form-actions--global {
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+
+.zone-input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(96, 117, 151, 0.38);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(67, 79, 103, 0.34), rgba(56, 67, 89, 0.34));
+  color: #edf3fb;
+  font: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* Поля Адрес и Доступ — одинаковая ширина */
+#access-form-address,
+#access-form-code {
+  width: 310px;
+  max-width: 100%;
+}
+
+.zone-edit-form .input-with-icon {
+  position: relative;
+  width: 310px;
+  max-width: 100%;
+}
+
+.zone-edit-form .input-with-icon .zone-input {
+  width: 100%;
+}
+
+/* Ряд кнопок: Добавить ТКД + микрофон */
+.tkd-actions-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 310px;
+  max-width: 100%;
+}
+
+/* Кнопка микрофона в ряду */
+.voice-input-btn--standalone {
+  border: 1px solid rgba(89, 109, 139, 0.4);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(74, 87, 111, 0.34), rgba(59, 71, 91, 0.34));
+  color: #b8c6da;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, border-color 0.2s, transform 0.12s;
+}
+
+.voice-input-btn--standalone:hover {
+  background: linear-gradient(180deg, rgba(86, 101, 127, 0.44), rgba(68, 81, 104, 0.44));
+  border-color: rgba(14, 165, 233, 0.5);
+  transform: translateY(-1px);
+}
+
+.voice-input-btn--standalone:active {
+  transform: translateY(0);
+}
+
+.voice-input-btn--standalone svg {
+  width: 20px;
+  height: 20px;
+}
+
+.zone-input:focus {
+  outline: none;
+  border-color: rgba(67, 169, 224, 0.62);
+  box-shadow: 0 0 0 3px rgba(43, 133, 188, 0.16);
+}
+
+.zone-input::placeholder {
+  color: rgba(188, 201, 223, 0.72);
+}
+
+.input-with-icon {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.input-with-icon .zone-input,
+.input-with-icon .search-input {
+  flex: 1;
+}
+
+.voice-input-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(89, 109, 139, 0.4);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(74, 87, 111, 0.34), rgba(59, 71, 91, 0.34));
+  color: #b8c6da;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.voice-input-btn:hover {
+  background: linear-gradient(180deg, rgba(86, 101, 127, 0.44), rgba(68, 81, 104, 0.44));
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #a6b5ca;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.zone-tkd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1rem;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(71, 85, 105, 0.42);
+}
+
+.zone-tkd-hint {
+  margin: 0.3rem 0 0;
+  color: #94a6bf;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.zone-form-actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  margin-top: 0.15rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(71, 85, 105, 0.42);
+}
+
+/* Voice button inside action row */
+.voice-input-btn--actions {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(89, 109, 139, 0.4);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(74, 87, 111, 0.34), rgba(59, 71, 91, 0.34));
+  color: #b8c6da;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, border-color 0.2s, transform 0.12s;
+  flex: none;
+}
+
+.voice-input-btn--actions:hover {
+  background: linear-gradient(180deg, rgba(86, 101, 127, 0.44), rgba(68, 81, 104, 0.44));
+  border-color: rgba(14, 165, 233, 0.5);
+  transform: translateY(-1px);
+}
+
+.voice-input-btn--actions:active {
+  transform: translateY(0);
+}
+
+.zone-edit-form .field label {
+  color: #aab9cd;
+  font-weight: 600;
+  margin-bottom: 0.45rem;
+}
+
+/* Единый размер и стиль для всех кнопок в форме редактирования */
+.zone-edit-form .btn,
+.tkd-add-row-btn {
+  padding: 0.75rem 1.25rem;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 12px;
+  min-height: 44px;
+  min-width: 124px;
+  width: 124px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Кнопка микрофона прижата к правому краю */
+.voice-input-btn--actions {
+  margin-left: 0;
+  flex: 0 0 44px;
+}
+
+/* Индикация активной записи голоса — пульсирующий красный */
+@keyframes voice-input-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  70%  { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.voice-input-btn.voice-input-btn--recording,
+.voice-input-btn--standalone.voice-input-btn--recording,
+.voice-input-btn--actions.voice-input-btn--recording {
+  background: linear-gradient(180deg, #ef4444, #b91c1c) !important;
+  border-color: #ef4444 !important;
+  color: #fff !important;
+  animation: voice-input-pulse 1.3s ease-out infinite;
+  transform: none;
+}
+
+.voice-input-btn.voice-input-btn--recording:hover,
+.voice-input-btn--standalone.voice-input-btn--recording:hover,
+.voice-input-btn--actions.voice-input-btn--recording:hover {
+  background: linear-gradient(180deg, #f87171, #dc2626) !important;
+  transform: none;
+}
+
+#btn-save-access {
+  background: linear-gradient(180deg, #2ad59f, #16b887);
+  box-shadow: 0 12px 24px rgba(22, 184, 135, 0.24);
+  transition: background 0.25s ease, transform 0.12s ease, box-shadow 0.25s ease;
+}
+
+#btn-save-access:hover {
+  filter: none;
+  background: linear-gradient(180deg, #33dda7, #19c08d);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(22, 184, 135, 0.32);
+}
+
+.btn-back {
+  background: linear-gradient(180deg, #fbbf24, #d97706);
+  box-shadow: 0 8px 18px rgba(217, 119, 6, 0.22);
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.12s;
+}
+
+.btn-back:hover {
+  background: linear-gradient(180deg, #fcd34d, #b45309);
+  transform: translateY(-1px);
+}
+
+.tkd-add-row-btn {
+  flex: 0 0 124px;
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+  background: linear-gradient(180deg, #28aef3, #1f90d4);
+  box-shadow: 0 10px 22px rgba(31, 144, 212, 0.22);
+  transition: background 0.25s ease, transform 0.12s ease, box-shadow 0.25s ease;
+}
+
+.tkd-add-row-btn:hover {
+  background: linear-gradient(180deg, #3ab8f5, #229bdc);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(31, 144, 212, 0.3);
+}
+
+.input-error {
+  border-color: rgba(239, 68, 68, 0.7) !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
+}
+
+/* TKD rows */
+.tkd-entries-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.tkd-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 40px;
+  gap: 0.55rem;
+  align-items: end;
+  padding: 0.75rem;
+  border-radius: 16px;
+  background: rgba(30, 41, 59, 0.46);
+  border: 1px solid rgba(71, 85, 105, 0.34);
+}
+
+.tkd-form-row--labeled {
+  margin-bottom: 0;
+}
+
+.tkd-form-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.tkd-form-label {
+  font-size: 0.75rem;
+  color: #94a6bf;
+  font-weight: 500;
+  padding-left: 0.25rem;
+}
+
+.btn-tkd-row-remove {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(170, 79, 94, 0.4);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(112, 51, 62, 0.32), rgba(92, 40, 50, 0.32));
+  color: #f6d6db;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+
+.zone-modal .zone-edit-form .zone-input,
+.zone-modal .zone-edit-form .search-input,
+.zone-modal .zone-edit-form .field input,
+.zone-modal .zone-edit-form .field select {
+  background: linear-gradient(180deg, rgba(67, 79, 103, 0.34), rgba(56, 67, 89, 0.34));
+  color: #edf3fb;
+  border: 1px solid rgba(96, 117, 151, 0.38);
+}
+
+.zone-modal .zone-edit-form .zone-input::placeholder,
+.zone-modal .zone-edit-form .search-input::placeholder,
+.zone-modal .zone-edit-form .field input::placeholder {
+  color: rgba(188, 201, 223, 0.72);
+}
+
+.zone-modal .zone-edit-form .zone-input:focus,
+.zone-modal .zone-edit-form .search-input:focus,
+.zone-modal .zone-edit-form .field input:focus,
+.zone-modal .zone-edit-form .field select:focus {
+  border-color: rgba(67, 169, 224, 0.62);
+  box-shadow: 0 0 0 3px rgba(43, 133, 188, 0.16);
+}
+
+
+/* Hide legacy pseudo-element icon because we now use inline SVG */
+.address-card__map-btn::before, .address-card__map-btn-accent::before {
+  display: none !important;
+}
+
+
+/* Fix entrance circle centering */
+.entrance-circle {
+  padding-top: 2px !important; box-sizing: border-box !important; line-height: 1 !important;
+}
+
+
+
+
+
+
+
+
+
+/* Dynamic input widths */
+.zone-edit-form--global .field,
+.zone-edit-form--global .input-with-icon {
+  width: 100%;
+}
+.zone-edit-form .input-with-icon,
+#access-form-code {
+  max-width: 100%;
+  transition: width 0.1s ease;
+}

@@ -1,0 +1,158 @@
+
+/* Global UI protections against text cursor and selection */
+h1, h2, h3, h4, h5, h6,
+label,
+.field,
+#custom-alert-modal .modal-body,
+.modal-header,
+.header,
+.zone-modal-header,
+.empty-state {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+button, .btn, .modal-close {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-hover: #334155;
+  --border: #334155;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #0ea5e9;
+  --accent-hover: #38bdf8;
+  --secondary: #ede6e6;
+  --take: #10b981;
+  --return: #a78bfa;
+  --danger: #ef4444;
+  --radius: 10px;
+  --font: 'Manrope', system-ui, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* Admin-only elements - hidden by default, shown in admin mode */
+.admin-only {
+  display: none !important;
+}
+
+body.admin-mode .admin-only {
+  display: block !important;
+}
+
+body.admin-mode .admin-only.inline-block {
+  display: inline-block !important;
+}
+
+body.admin-mode .admin-only.block {
+  display: block !important;
+}
+
+body.admin-mode .admin-only.inline-flex {
+  display: inline-flex !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button, a, .btn, .person-chip, .phone-link, .address-card__phone {
+  touch-action: manipulation;
+}
+
+input, select, textarea {
+  cursor: text;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.4;
+  transition: background-color 0.3s, color 0.3s;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.container {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 1rem 1rem 1.5rem;
+  padding-bottom: calc(1.5rem + var(--safe-bottom));
+}
+
+/* Header */
+.header {
+  background: rgba(30, 41, 59, 0.9);
+  border-bottom: 1px solid rgba(52, 65, 85, 0.75);
+  padding: 0.75rem 0;
+  padding-top: calc(0.75rem + var(--safe-top));
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.4);
+}
+
+.logo {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.tagline {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mode-toggle {
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+.mode-toggle:hover {
+  background: var(--accent);
+  transform: scale(1.05);
+}
+
+.mode-toggle.admin-mode {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* User-only elements - shown only for non-admin logged-in users */
+.user-only {
+  display: none !important;
+}
+
+body.user-mode .user-only {
+  display: flex !important;
+}
+
+body.user-mode .user-only.inline-block {
+  display: inline-block !important;
+}
