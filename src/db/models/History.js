@@ -41,7 +41,7 @@ class History {
       if (cleanPerson) {
         params.push(cleanPerson);
         const p = `$${params.length}`;
-        conditions.push(`(person_name = ${p} OR person_name LIKE ${p} || ' (%')`);
+        conditions.push(`(person_name = ${p} OR person_name LIKE ${p} || ' (%' OR action = 'transfer:' || ${p})`);
       }
 
       const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -81,7 +81,11 @@ class History {
       items = items.filter(h => h.bundleId && h.bundleId.toLowerCase().includes(lower));
     }
     if (cleanPerson) {
-      items = items.filter(h => h.personName === cleanPerson || (h.personName && h.personName.startsWith(cleanPerson + ' (')));
+      items = items.filter(h =>
+        h.personName === cleanPerson ||
+        (h.personName && h.personName.startsWith(cleanPerson + ' (')) ||
+        h.action === `transfer:${cleanPerson}`
+      );
     }
     items.sort((a, b) => b.timestamp - a.timestamp);
     const sliced = items.slice(safeOffset, safeOffset + safeLimit + 1);

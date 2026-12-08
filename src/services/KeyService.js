@@ -12,6 +12,17 @@ class KeyService {
     
     for (const bundleId of bundleIds) {
       try {
+        const existingHolder = currentState[bundleId]?.personName;
+        if (existingHolder) {
+          results.push({
+            bundleId,
+            success: false,
+            statusCode: 409,
+            error: `Связка уже у ${existingHolder}`
+          });
+          continue;
+        }
+
         const existingComment = currentState[bundleId]?.comment || '';
         await KeyState.set(bundleId, {
           personName: personName,
@@ -69,6 +80,55 @@ class KeyService {
       }
     }
     
+    return results;
+  }
+
+  static async transferKeys(bundleIds, targetPersonName, actorUser = null) {
+    const results = [];
+    const target = String(targetPersonName || '').trim();
+    if (!target) {
+      return [{ success: false, statusCode: 400, error: 'Не указан получатель' }];
+    }
+
+    const state = await KeyState.getAll();
+    const isActorAdmin = Boolean(actorUser && (actorUser.role === 'ADMIN' || actorUser.isAdmin));
+    const actorName = actorUser && actorUser.name ? String(actorUser.name).trim() : '';
+
+    for (const bundleId of bundleIds) {
+      try {
+        const currentHolder = state[bundleId]?.personName;
+        if (!currentHolder) {
+          results.push({ bundleId, success: false, statusCode: 400, error: 'Связка не выдана' });
+          continue;
+        }
+        if (actorUser && !isActorAdmin && actorName !== currentHolder) {
+          results.push({
+            bundleId,
+            success: false,
+            statusCode: 403,
+            error: 'Недостаточно прав для передачи чужого ключа'
+          });
+          continue;
+        }
+
+        const existingComment = state[bundleId]?.comment || '';
+        await KeyState.set(bundleId, {
+          personName: target,
+          takenAt: Date.now(),
+          comment: existingComment
+        });
+
+        const historyPerson = (isActorAdmin && actorName && actorName !== currentHolder)
+          ? `${currentHolder} (${actorName})`
+          : currentHolder;
+        await History.add(bundleId, historyPerson, `transfer:${target}`);
+
+        results.push({ bundleId, success: true });
+      } catch (error) {
+        results.push({ bundleId, success: false, error: error.message });
+      }
+    }
+
     return results;
   }
 

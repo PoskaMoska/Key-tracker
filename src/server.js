@@ -5,7 +5,7 @@ const database = require('./db/database');
 const { initDatabase } = require('./db/init');
 const { authenticate, checkRole } = require('./middleware/auth');
 const { handleLogin, handleWhoami, handleTryAutoLogin } = require('./routes/auth');
-const { handleGetState, handleTakeKeys, handleReturnKeys, handleSetComment, handleGetHistory } = require('./routes/keys');
+const { handleGetState, handleTakeKeys, handleReturnKeys, handleTransferKeys, handleSetComment, handleGetHistory } = require('./routes/keys');
 const { handleGetUsers, handleAddUser, handleUpdateUser, handleDeleteUser, handleChangePassword, handleGetPassword } = require('./routes/users');
 const { handleGetZoneAccess, handleGetZoneAccessFull, handleReplaceZoneAccess } = require('./routes/zoneAccess');
 const { handleParseVoice } = require('./routes/voice');
@@ -142,14 +142,25 @@ function matchRoute(pathname, method) {
     const { requireRole } = require('./utils/http');
     return withErrorHandling(requireRole(checkRole, ['ADMIN'], handleGetPassword));
   }
+  const withSSEBroadcast = (handler) => async (req, res, ...args) => {
+    const result = await handler(req, res, ...args);
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      sendSSEUpdate().catch((error) => {
+        console.error('Immediate SSE update error:', error);
+      });
+    }
+    return result;
+  };
+
   const routes = {
     'POST /api/login': withErrorHandling(handleLogin),
     'POST /api/try-auto-login': withErrorHandling(handleTryAutoLogin),
     'GET /api/whoami': withErrorHandling(requireAuth(authenticate, handleWhoami)),
     'GET /api/state': withErrorHandling(requireAuth(authenticate, handleGetState)),
-    'POST /api/take': withErrorHandling(requireAuth(authenticate, handleTakeKeys)),
-    'POST /api/return': withErrorHandling(requireAuth(authenticate, handleReturnKeys)),
-    'POST /api/comment': withErrorHandling(requireAuth(authenticate, handleSetComment)),
+    'POST /api/take': withErrorHandling(requireAuth(authenticate, withSSEBroadcast(handleTakeKeys))),
+    'POST /api/return': withErrorHandling(requireAuth(authenticate, withSSEBroadcast(handleReturnKeys))),
+    'POST /api/transfer': withErrorHandling(requireAuth(authenticate, withSSEBroadcast(handleTransferKeys))),
+    'POST /api/comment': withErrorHandling(requireAuth(authenticate, withSSEBroadcast(handleSetComment))),
     'GET /api/history': withErrorHandling(requireAuth(authenticate, handleGetHistory)),
     'GET /api/people': withErrorHandling(requireAuth(authenticate, handleGetUsers)),
     'POST /api/people/add': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleAddUser)),

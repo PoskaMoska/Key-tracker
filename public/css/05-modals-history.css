@@ -516,6 +516,11 @@
   color: #86efac;
 }
 
+.history-action.action-transfer {
+  background: #3b1f6e;
+  color: #ddd6fe;
+}
+
 .history-bundle {
   font-family: ui-monospace, monospace;
   color: var(--text-muted);

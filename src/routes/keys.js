@@ -21,7 +21,7 @@ async function handleTakeKeys(req, res) {
     return;
   }
 
-  sendJson(res, 500, { error: results[0].error });
+  sendJson(res, results[0].statusCode || 500, { error: results[0].error });
 }
 
 async function handleReturnKeys(req, res, user) {
@@ -34,6 +34,28 @@ async function handleReturnKeys(req, res, user) {
   }
 
   sendJson(res, results[0].statusCode || 500, { error: results[0].error });
+}
+
+async function handleTransferKeys(req, res, user) {
+  const body = await parseJsonBody(req);
+  const bundleIds = Array.isArray(body.bundleIds)
+    ? body.bundleIds.filter(Boolean)
+    : (body.bundleId ? [body.bundleId] : []);
+  const targetPersonName = String(body.targetPersonName || '').trim();
+
+  if (!bundleIds.length || !targetPersonName) {
+    sendJson(res, 400, { error: 'Missing bundleIds or targetPersonName' });
+    return;
+  }
+
+  const results = await KeyService.transferKeys(bundleIds, targetPersonName, user);
+  const failed = results.find(r => !r.success);
+  if (!failed) {
+    sendJson(res, 200, { ok: true, results });
+    return;
+  }
+
+  sendJson(res, failed.statusCode || 500, { error: failed.error, results });
 }
 
 async function handleSetComment(req, res) {
@@ -87,6 +109,7 @@ module.exports = {
   handleGetState,
   handleTakeKeys,
   handleReturnKeys,
+  handleTransferKeys,
   handleSetComment,
   handleGetHistory
 };

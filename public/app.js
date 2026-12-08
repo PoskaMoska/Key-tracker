@@ -1150,30 +1150,45 @@ function getAccessAuditLogItems() {
 
         let statusHtml;
         if (item.bundleState?.personName) {
-          const personName = escapeHtml(item.bundleState.personName);
-          statusHtml = `<span class="bundle-status taken">занята — ${personName}</span>`;
+          const holderName = escapeHtml(item.bundleState.personName);
+          statusHtml = `<span class="bundle-status taken">занята — ${holderName}</span>`;
         } else {
           statusHtml = `<span class="bundle-status free">Свободна</span>`;
         }
 
+        const commentHtml = (item.bundleState && item.bundleState.comment)
+          ? `<span class="bundle-comment">${escapeHtml(item.bundleState.comment)}</span>`
+          : '';
+
         el.innerHTML = `
           <div class="bundle-search-info">
             <span class="bundle-search-id">${escapeHtml(displayId)}</span>
+            ${commentHtml}
             ${statusHtml}
           </div>
         `;
 
-        // Click opens zone
+        // Click opens holder's card if taken, otherwise filters bundle list
         el.addEventListener('click', () => {
-          currentZoneNum = parseInt(item.zoneNumber, 10);
-          const zoneSelectEl = document.getElementById('zone-select');
-          if (zoneSelectEl) {
-            zoneSelectEl.value = item.zoneNumber;
-            showZoneAccessView();
-          }
           addressSearchResults.style.display = 'none';
           addressSearch.value = '';
           addressSearchQuery = '';
+          addressSearch.dispatchEvent(new Event('input'));
+
+          if (item.bundleState?.personName) {
+            selectedPerson = item.bundleState.personName;
+            renderPeople();
+            renderViewPanel();
+            if (viewPanel) {
+              viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          } else if (bundleSearch) {
+            bundleSearch.value = displayId;
+            bundleSearchQuery = displayId.toLowerCase();
+            bundleSearch.dispatchEvent(new Event('input'));
+            renderBundleSelect();
+            bundleSearch.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
         });
 
         addressSearchResults.appendChild(el);
@@ -2035,12 +2050,19 @@ saveZoneAccessData();
         headers: buildAuthJsonHeaders(),
         body: JSON.stringify({ bundleId, personName: name }),
       });
-      if (!res.ok) throw new Error('Failed take');
+      if (!res.ok) {
+        let errMsg = 'Не удалось взять связку';
+        try {
+          const errData = await res.json();
+          if (errData && errData.error) errMsg = errData.error;
+        } catch (_) {}
+        throw new Error(errMsg);
+      }
       if (reload) await load();
     } catch (e) {
       console.error('Ошибка "взять"', e);
       if (!quiet) {
-        alert('Не удалось сохранить на сервере. Попробуй еще раз.');
+        showCustomAlert(e.message || 'Не удалось сохранить на сервере. Попробуй еще раз.');
       }
       throw e;
     }
@@ -2061,7 +2083,8 @@ saveZoneAccessData();
     const failed = results.filter((r) => r.status === 'rejected');
     if (failed.length) {
       console.error('Ошибка при взятии связки', failed);
-      alert('Некоторые связки не удалось взять. Попробуй еще раз.');
+      const uniqueMsgs = [...new Set(failed.map(f => f.reason?.message).filter(Boolean))];
+      showCustomAlert(uniqueMsgs.length ? uniqueMsgs.join('\n') : 'Некоторые связки не удалось взять. Попробуй еще раз.');
     }
 
     // Удаляем успешно взятые связки из выбора
@@ -2656,7 +2679,8 @@ saveZoneAccessData();
     if (historyFilterPerson) {
       filteredHistory = filteredHistory.filter(h =>
         h.personName === historyFilterPerson ||
-        (h.personName && h.personName.startsWith(historyFilterPerson + ' ('))
+        (h.personName && h.personName.startsWith(historyFilterPerson + ' (')) ||
+        h.action === `transfer:${historyFilterPerson}`
       );
     }
     
@@ -2681,8 +2705,16 @@ saveZoneAccessData();
         }
       }
 
-      const actionText = h.action === 'take' ? 'Взял' : 'Вернул';
-      const actionClass = h.action === 'take' ? 'action-take' : 'action-return';
+      let actionText = 'Вернул';
+      let actionClass = 'action-return';
+      if (h.action === 'take') {
+        actionText = 'Взял';
+        actionClass = 'action-take';
+      } else if (h.action && h.action.startsWith('transfer:')) {
+        const target = h.action.slice('transfer:'.length);
+        actionText = `Передал → ${escapeHtml(target)}`;
+        actionClass = 'action-transfer';
+      }
       item.innerHTML = `
         <span class="history-person">${escapeHtml(h.personName || 'Неизвестно')}</span>
         <span class="history-action ${actionClass}">${actionText}</span>
@@ -4278,11 +4310,20 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
 
       transferModalEl.style.display = 'none';
 
-      const returnPromises = bundleIds.map(id => returnKey(id, false, true));
-      await Promise.allSettled(returnPromises);
-
-      const takePromises = bundleIds.map(id => takeKey(id, targetName, false, true));
-      await Promise.allSettled(takePromises);
+      try {
+        const res = await fetch(API_BASE + '/api/transfer', {
+          method: 'POST',
+          headers: buildAuthJsonHeaders(),
+          body: JSON.stringify({ bundleIds, targetPersonName: targetName }),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || 'Не удалось передать связки');
+        }
+      } catch (e) {
+        console.error('Ошибка передачи связок', e);
+        showCustomAlert(e.message || 'Не удалось передать связки');
+      }
 
       selectedPerson = null;
       selectedReturnBundleIds.clear();
@@ -4291,6 +4332,55 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       renderViewPanel();
     });
   }
+
+  // Clear (×) buttons for search inputs
+  function attachClearButton(inputEl, onClear) {
+    if (!inputEl || inputEl.dataset.hasClearBtn) return;
+    inputEl.dataset.hasClearBtn = '1';
+
+    let container = inputEl.parentElement;
+    if (!container.classList.contains('search-input-wrapper')) {
+      const wrap = document.createElement('div');
+      wrap.className = 'search-input-wrapper search-input-wrapper--inline';
+      inputEl.parentNode.insertBefore(wrap, inputEl);
+      wrap.appendChild(inputEl);
+      container = wrap;
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-clear-btn';
+    btn.setAttribute('aria-label', 'Очистить');
+    btn.textContent = '×';
+    btn.style.display = inputEl.value ? 'flex' : 'none';
+    container.appendChild(btn);
+
+    const sync = () => {
+      btn.style.display = inputEl.value ? 'flex' : 'none';
+    };
+    inputEl.addEventListener('input', sync);
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      inputEl.value = '';
+      sync();
+      if (typeof onClear === 'function') onClear();
+      inputEl.focus();
+    });
+  }
+
+  attachClearButton(addressSearch, () => {
+    addressSearchQuery = '';
+    if (addressSearchResults) addressSearchResults.style.display = 'none';
+  });
+  attachClearButton(bundleSearch, () => {
+    bundleSearchQuery = '';
+    renderBundleSelect();
+  });
+  attachClearButton(historyBundleFilter, () => {
+    historyFilterBundle = '';
+    loadHistory({ append: false });
+  });
 
   loadZoneAccessData();
 

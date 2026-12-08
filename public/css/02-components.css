@@ -817,3 +817,66 @@ input[type="checkbox"]:disabled {
   background-color: #2ad59f;
   box-shadow: 0 0 8px rgba(42, 213, 159, 0.4);
 }
+
+/* Search clear (×) button */
+.search-input-wrapper {
+  position: relative;
+}
+
+.search-input-wrapper--inline {
+  display: inline-flex;
+  align-items: center;
+}
+
+.search-input-wrapper .search-input {
+  padding-right: 2rem;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  z-index: 2;
+  transition: background 0.15s, color 0.15s;
+}
+
+.search-clear-btn:hover {
+  background: rgba(148, 163, 184, 0.4);
+  color: #f8fafc;
+}
+
+/* Mobile (375-420px): keep search+buttons row and view-buttons tidy */
+@media (max-width: 440px) {
+  .action-panel--right .buttons {
+    gap: 5px;
+  }
+  .action-panel--right .buttons .btn {
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+    font-size: 0.85rem;
+  }
+  .view-buttons {
+    flex-wrap: wrap !important;
+    flex-direction: row !important;
+    gap: 0.5rem !important;
+  }
+  .view-buttons .btn {
+    flex: 1 1 calc(50% - 0.5rem) !important;
+    min-width: 0 !important;
+    padding: 0.55rem 0.6rem !important;
+  }
+}
