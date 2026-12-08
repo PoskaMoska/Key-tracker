@@ -828,7 +828,7 @@ input[type="checkbox"]:disabled {
   align-items: center;
 }
 
-.search-input-wrapper .search-input {
+.search-input-wrapper .search-input:not(:placeholder-shown) {
   padding-right: 2rem;
 }
 
@@ -899,5 +899,15 @@ input[type="checkbox"]:disabled {
     flex: 1 1 calc(50% - 0.5rem) !important;
     min-width: 0 !important;
     padding: 0.55rem 0.6rem !important;
+  }
+  .view-bundle-right {
+    width: 100% !important;
+    align-items: stretch !important;
+  }
+  .view-bundle-right .view-bundle-time {
+    width: 100% !important;
+    margin-left: 0 !important;
+    align-self: stretch !important;
+    text-align: center !important;
   }
 }
