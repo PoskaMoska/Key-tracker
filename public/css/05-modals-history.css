@@ -626,7 +626,8 @@
   min-height: 0;
   max-height: none !important;
   overflow-y: auto;
-  padding-right: 2px;
+  padding: 0.65rem !important;
+  box-sizing: border-box;
 }
 
 .history-bundle {
