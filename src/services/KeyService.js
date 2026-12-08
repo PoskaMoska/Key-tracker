@@ -27,18 +27,33 @@ class KeyService {
     return results;
   }
 
-  static async returnKeys(bundleIds) {
+  static async returnKeys(bundleIds, actorUser = null) {
     const results = [];
     const state = await KeyState.getAll();
+    const isActorAdmin = Boolean(actorUser && (actorUser.role === 'ADMIN' || actorUser.isAdmin));
+    const actorName = actorUser && actorUser.name ? String(actorUser.name).trim() : '';
     
     for (const bundleId of bundleIds) {
       try {
         const currentHolder = state[bundleId]?.personName;
+
+        if (currentHolder && actorUser && !isActorAdmin && actorName !== currentHolder) {
+          results.push({
+            bundleId,
+            success: false,
+            statusCode: 403,
+            error: 'Недостаточно прав для возврата чужого ключа'
+          });
+          continue;
+        }
         
         await KeyState.delete(bundleId);
         
         if (currentHolder) {
-          await History.add(bundleId, currentHolder, 'return');
+          const historyPerson = (isActorAdmin && actorName && actorName !== currentHolder)
+            ? `${currentHolder} (${actorName})`
+            : currentHolder;
+          await History.add(bundleId, historyPerson, 'return');
         }
         
         results.push({ bundleId, success: true });

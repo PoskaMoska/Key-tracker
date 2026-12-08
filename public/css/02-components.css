@@ -413,10 +413,12 @@ body.admin-mode .access-admin-log[hidden],
   -webkit-user-select: none;
 }
 
-.bundle-item {
+.bundle-item,
+.bundle-list .bundle-item {
   display: flex;
   align-items: center;
   gap: 0;
+  margin: 0;
   padding: 0.35rem 0.45rem;
   border-radius: calc(var(--radius) / 1.8);
   cursor: pointer;

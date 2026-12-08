@@ -2654,7 +2654,10 @@ saveZoneAccessData();
       filteredHistory = filteredHistory.filter(h => h.bundleId && h.bundleId.includes(historyFilterBundle));
     }
     if (historyFilterPerson) {
-      filteredHistory = filteredHistory.filter(h => h.personName === historyFilterPerson);
+      filteredHistory = filteredHistory.filter(h =>
+        h.personName === historyFilterPerson ||
+        (h.personName && h.personName.startsWith(historyFilterPerson + ' ('))
+      );
     }
     
     // Сортируем историю по времени: новые события вверху
@@ -3322,7 +3325,7 @@ saveZoneAccessData();
     
     const transferBtn = document.createElement('button');
     transferBtn.type = 'button';
-    transferBtn.className = 'btn btn-primary';
+    transferBtn.className = 'btn btn-return';
     
     transferBtn.textContent = 'Передать';
     transferBtn.addEventListener('click', () => {
@@ -3507,7 +3510,12 @@ saveZoneAccessData();
     if (Array.isArray(people)) {
       people.forEach(p => { if (p && p.name) namesSet.add(p.name); });
     }
-    history.forEach(h => { if (h && h.personName) namesSet.add(h.personName); });
+    history.forEach(h => {
+      if (h && h.personName) {
+        const baseName = h.personName.replace(/\s*\([^)]*\)\s*$/, '').trim();
+        if (baseName) namesSet.add(baseName);
+      }
+    });
     const uniquePeople = [...namesSet].sort((a, b) => a.localeCompare(b, 'ru'));
     uniquePeople.forEach(person => {
       const opt = document.createElement('option');

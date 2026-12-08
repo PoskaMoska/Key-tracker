@@ -24,16 +24,16 @@ async function handleTakeKeys(req, res) {
   sendJson(res, 500, { error: results[0].error });
 }
 
-async function handleReturnKeys(req, res) {
+async function handleReturnKeys(req, res, user) {
   const { bundleId } = await parseJsonBody(req);
-  const results = await KeyService.returnKeys([bundleId]);
+  const results = await KeyService.returnKeys([bundleId], user);
 
   if (results[0].success) {
     sendJson(res, 200, { ok: true });
     return;
   }
 
-  sendJson(res, 500, { error: results[0].error });
+  sendJson(res, results[0].statusCode || 500, { error: results[0].error });
 }
 
 async function handleSetComment(req, res) {

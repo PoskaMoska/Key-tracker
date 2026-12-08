@@ -40,7 +40,8 @@ class History {
       }
       if (cleanPerson) {
         params.push(cleanPerson);
-        conditions.push(`person_name = $${params.length}`);
+        const p = `$${params.length}`;
+        conditions.push(`(person_name = ${p} OR person_name LIKE ${p} || ' (%')`);
       }
 
       const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -80,7 +81,7 @@ class History {
       items = items.filter(h => h.bundleId && h.bundleId.toLowerCase().includes(lower));
     }
     if (cleanPerson) {
-      items = items.filter(h => h.personName === cleanPerson);
+      items = items.filter(h => h.personName === cleanPerson || (h.personName && h.personName.startsWith(cleanPerson + ' (')));
     }
     items.sort((a, b) => b.timestamp - a.timestamp);
     const sliced = items.slice(safeOffset, safeOffset + safeLimit + 1);
