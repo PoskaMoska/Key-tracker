@@ -828,6 +828,10 @@ input[type="checkbox"]:disabled {
   align-items: center;
 }
 
+.search-input-wrapper--inline .search-input {
+  padding-left: 0.75rem !important;
+}
+
 .search-input-wrapper .search-input:not(:placeholder-shown) {
   padding-right: 2rem;
 }
