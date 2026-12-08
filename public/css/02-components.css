@@ -913,18 +913,18 @@ input[type="checkbox"]:disabled {
     text-align: center !important;
   }
   #modal-btn-switch-profile {
-    min-height: 42px !important;
-    height: 42px !important;
+    min-height: 40px !important;
+    height: 40px !important;
     padding: 0 0.75rem !important;
     line-height: 1.2 !important;
   }
 }
 
-/* Profile modal: unified 42px height for user badge & switch button on all screens */
+/* Profile modal: unified 40px height for user badge & switch button on all screens */
 #modal-current-user-label,
 #modal-btn-switch-profile {
-  height: 42px !important;
-  min-height: 42px !important;
+  height: 40px !important;
+  min-height: 40px !important;
   padding: 0 0.75rem !important;
   display: flex !important;
   align-items: center !important;
