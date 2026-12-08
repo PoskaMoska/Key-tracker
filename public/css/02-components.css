@@ -901,11 +901,13 @@ input[type="checkbox"]:disabled {
     padding: 0.55rem 0.6rem !important;
   }
   .view-bundle-right {
-    width: 100% !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
     align-items: stretch !important;
   }
   .view-bundle-right .view-bundle-time {
-    width: 100% !important;
+    width: auto !important;
     margin-left: 0 !important;
     align-self: stretch !important;
     text-align: center !important;
