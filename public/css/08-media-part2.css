@@ -14,7 +14,7 @@
 
   /* md: Header */
   .header-row {
-    align-items: flex-start;
+    align-items: center;
   }
 
   .header-main {
