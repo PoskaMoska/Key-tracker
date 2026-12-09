@@ -644,12 +644,15 @@
 .overdue-notification {
   width: 100%;
   box-sizing: border-box;
-  background: linear-gradient(90deg, #fef3c7 0%, #fde68a 100%);
-  border: 1px solid #f59e0b;
-  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.13) 0%, rgba(217, 119, 6, 0.08) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 14px;
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
-  color: #92400e;
+  color: #fcd34d;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(251, 191, 36, 0.14);
 }
 
 .overdue-notification .container,
@@ -664,24 +667,71 @@
 }
 
 .overdue-icon {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
 .overdue-text {
   font-weight: 600;
+  color: #fde68a;
+  font-size: 0.9rem;
 }
 
+#overdue-count,
 .overdue-count {
-  background: #ef4444;
-  color: white;
-  padding: 0.125rem 0.5rem;
-  border-radius: 12px;
-  font-size: 0.85rem;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fef3c7;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .overdue-list {
-  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  width: 100%;
+  margin-top: 0.15rem;
+  font-size: 0.85rem;
+}
+
+.overdue-item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: #fde68a;
+  border-radius: 8px;
+  padding: 0.24rem 0.55rem;
+  font: inherit;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+}
+
+.overdue-item-chip:hover {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fffbeb;
+}
+
+.overdue-item-chip:active {
+  transform: scale(0.98);
+}
+
+.overdue-item-chip__tkd {
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+  color: #fef3c7;
+}
+
+.overdue-item-chip__meta {
+  color: rgba(253, 230, 138, 0.8);
 }
 .login-overlay {
     position: fixed;

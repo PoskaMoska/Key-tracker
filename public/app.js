@@ -3492,9 +3492,24 @@ saveZoneAccessData();
 
     notification.style.display = 'block';
     countEl.textContent = overdueItems.length;
-    listEl.textContent = overdueItems.map(item =>
-      item.bundleId.split('_').slice(2).join('_') + ' (' + item.personName + ', ' + item.days + ' дн.)'
-    ).join(', ');
+    listEl.innerHTML = '';
+    overdueItems.forEach((item) => {
+      const tkd = item.bundleId.split('_').slice(2).join('_');
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'overdue-item-chip';
+      chip.title = `Открыть ключи: ${item.personName}`;
+      chip.innerHTML = `<span class="overdue-item-chip__tkd">${escapeHtml(tkd)}</span><span class="overdue-item-chip__meta">${escapeHtml(item.personName)} · ${item.days} дн.</span>`;
+      chip.addEventListener('click', () => {
+        selectedPerson = item.personName;
+        renderPeople();
+        renderViewPanel();
+        if (viewPanel) {
+          viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+      listEl.appendChild(chip);
+    });
    }
 
    function escapeHtml(s) {
