@@ -936,3 +936,135 @@ input[type="checkbox"]:disabled {
   box-sizing: border-box !important;
   line-height: 1.2 !important;
 }
+
+/* === Redesign Step 2: Unified Color System & Framed Button Tray === */
+
+/* Primary action: dark emerald glass matching "Закрыть" and "Сменить профиль" */
+#btn-take.btn-take {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border: 1px solid rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+  box-shadow: none !important;
+}
+#btn-take.btn-take:hover {
+  background: rgba(16, 185, 129, 0.26) !important;
+  border-color: rgba(52, 211, 153, 0.68) !important;
+  color: #a7f3d0 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Secondary actions: calm dark glass buttons with crisp subtle border */
+.btn-ghost-action,
+.view-buttons .btn-return {
+  display: inline-flex !important;
+}
+
+.btn-ghost-action,
+.btn-manage,
+.view-buttons .btn-return {
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.4rem !important;
+  background: rgba(30, 41, 59, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  color: #e2e8f0 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s !important;
+}
+
+body.admin-mode #btn-manage-people,
+body.user-mode #btn-user-profile-menu {
+  display: inline-flex !important;
+}
+
+.btn-ghost-action:hover,
+.btn-manage:hover,
+.view-buttons .btn-return:hover {
+  background: rgba(51, 65, 85, 0.9) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  color: #f8fafc !important;
+}
+
+.btn-ghost-action.active {
+  background: rgba(14, 165, 233, 0.18) !important;
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  color: #7dd3fc !important;
+}
+
+/* Muted crimson for "Закрыть" matching "Сменить профиль" */
+.view-buttons .btn-danger {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.36) !important;
+  color: #fca5a5 !important;
+  box-shadow: none !important;
+}
+
+.view-buttons .btn-danger:hover {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.58) !important;
+  color: #fecaca !important;
+}
+
+/* Raised/convex dock surface: slightly lighter top-lit gradient + top highlight + downward drop shadow */
+.view-buttons {
+  width: fit-content !important;
+  max-width: 100% !important;
+  margin: 0.9rem auto 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0.75rem !important;
+  gap: 0.6rem !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, rgba(44, 58, 82, 0.92) 0%, rgba(28, 39, 58, 0.98) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-sizing: border-box !important;
+}
+
+.view-buttons .btn {
+  border-radius: 12px !important;
+  margin: 0 !important;
+  padding: 0.5rem 0.78rem !important;
+  font-size: 0.875rem !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+@media (max-width: 520px) {
+  .view-buttons {
+    width: 100% !important;
+    padding: 0.75rem !important;
+    gap: 0.6rem !important;
+    border-radius: 18px !important;
+  }
+  .view-buttons .btn {
+    flex: 1 1 calc(50% - 0.3rem) !important;
+    border-radius: 12px !important;
+  }
+  .bundle-search-row .buttons {
+    padding: 0.75rem !important;
+    gap: 0.6rem !important;
+    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    border-radius: 18px !important;
+    background: linear-gradient(180deg, rgba(44, 58, 82, 0.92) 0%, rgba(28, 39, 58, 0.98) 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    box-sizing: border-box !important;
+  }
+  .bundle-search-row .buttons .btn {
+    border-radius: 12px !important;
+    margin: 0 !important;
+  }
+  .bundle-search-row .buttons .btn-ghost-action {
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    padding-left: 0.65rem !important;
+    padding-right: 0.65rem !important;
+    font-size: 0.9rem !important;
+  }
+}

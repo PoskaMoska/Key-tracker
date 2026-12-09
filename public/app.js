@@ -3340,7 +3340,7 @@ saveZoneAccessData();
     const returnBtn = document.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'btn btn-return';
-    returnBtn.textContent = 'Вернуть';
+    returnBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Вернуть</span>';
     returnBtn.addEventListener('click', async () => {
       const bundleIds = Array.from(selectedReturnBundleIds);
       if (!bundleIds.length) {
@@ -3359,7 +3359,7 @@ saveZoneAccessData();
     transferBtn.type = 'button';
     transferBtn.className = 'btn btn-return';
     
-    transferBtn.textContent = 'Передать';
+    transferBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span>Передать</span>';
     transferBtn.addEventListener('click', () => {
       const bundleIds = Array.from(selectedReturnBundleIds);
       window.currentTransferBundleIds = bundleIds.slice();
@@ -3427,7 +3427,7 @@ saveZoneAccessData();
 
     returnAllBtn.type = 'button';
     returnAllBtn.className = 'btn btn-return';
-    returnAllBtn.textContent = 'Вернуть все';
+    returnAllBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Вернуть все</span>';
     returnAllBtn.addEventListener('click', async () => {
       const bundleIds = personBundles.map(b => b.bundleId);
       if (!bundleIds.length) {
@@ -4158,7 +4158,6 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     toggleHistoryBtn.addEventListener('click', () => {
       if (historySection.style.display === 'none' || !historySection.style.display) {
         historySection.style.display = 'flex';
-        toggleHistoryBtn.textContent = 'История';
         toggleHistoryBtn.classList.add('active');
         loadHistory({ append: false });
       } else {
