@@ -6,6 +6,11 @@ class Database {
   constructor() {
     this.pool = null;
     this.isConnected = false;
+    this.connectingPromise = null;
+  }
+
+  hasDatabaseUrl() {
+    return Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL);
   }
 
   isRecoverableConnectionError(error) {
@@ -49,41 +54,53 @@ class Database {
       return this.pool;
     }
 
+    if (this.connectingPromise) {
+      return this.connectingPromise;
+    }
+
     const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-    
+
     if (!DATABASE_URL) {
       console.error('DATABASE_URL not set. Using in-memory storage.');
       return null;
     }
 
-    try {
-      this.pool = new Pool({
-        connectionString: DATABASE_URL,
-        ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
-        connectionTimeoutMillis: Number(process.env.PG_CONNECTION_TIMEOUT_MS) || 10000,
-        idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS) || 30000,
-        keepAlive: true,
-      });
+    this.connectingPromise = (async () => {
+      try {
+        const pool = new Pool({
+          connectionString: DATABASE_URL,
+          ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+          connectionTimeoutMillis: Number(process.env.PG_CONNECTION_TIMEOUT_MS) || 10000,
+          idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS) || 30000,
+          keepAlive: true,
+        });
 
-      this.pool.on('error', (error) => {
+        pool.on('error', (error) => {
+          this.isConnected = false;
+          console.error('PostgreSQL pool error:', error);
+        });
+
+        // Test connection
+        await pool.query('SELECT NOW()');
+        this.pool = pool;
+        this.isConnected = true;
+        console.log('Connected to PostgreSQL database');
+
+        return this.pool;
+      } catch (error) {
+        console.error('Failed to connect to database:', error);
+        this.pool = null;
         this.isConnected = false;
-        console.error('PostgreSQL pool error:', error);
-      });
+        return null;
+      } finally {
+        this.connectingPromise = null;
+      }
+    })();
 
-      // Test connection
-      await this.pool.query('SELECT NOW()');
-      this.isConnected = true;
-      console.log('Connected to PostgreSQL database');
-      
-      return this.pool;
-    } catch (error) {
-      console.error('Failed to connect to database:', error);
-      this.pool = null;
-      return null;
-    }
+    return this.connectingPromise;
   }
 
-  async query(text, params = []) {
+  async query(text, params = [], attempt = 0) {
     if (!this.pool) {
       await this.connect();
     }
@@ -91,7 +108,7 @@ class Database {
     if (!this.pool) {
       throw new Error('Database not connected');
     }
-    
+
     try {
       const result = await this.pool.query(text, params);
       this.isConnected = true;
@@ -103,6 +120,10 @@ class Database {
 
       if (this.isRecoverableConnectionError(error)) {
         await this.resetPool();
+        if (attempt === 0) {
+          console.warn('Retrying PostgreSQL query after connection reset...');
+          return this.query(text, params, 1);
+        }
       }
 
       throw error;
@@ -114,7 +135,8 @@ class Database {
   }
 
   isPostgreSQL() {
-    return this.pool !== null;
+    // Never silently fall back to RAM when DATABASE_URL/POSTGRES_URL is configured
+    return this.pool !== null || this.hasDatabaseUrl();
   }
 }
 
