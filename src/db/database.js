@@ -70,9 +70,12 @@ class Database {
         const pool = new Pool({
           connectionString: DATABASE_URL,
           ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+          max: Number(process.env.PG_POOL_MAX) || 10,
           connectionTimeoutMillis: Number(process.env.PG_CONNECTION_TIMEOUT_MS) || 10000,
-          idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS) || 30000,
+          idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS) || 20000,
           keepAlive: true,
+          keepAliveInitialDelayMillis: 10000,
+          statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS) || 10000,
         });
 
         pool.on('error', (error) => {
@@ -120,9 +123,12 @@ class Database {
 
       if (this.isRecoverableConnectionError(error)) {
         await this.resetPool();
-        if (attempt === 0) {
-          console.warn('Retrying PostgreSQL query after connection reset...');
-          return this.query(text, params, 1);
+        const retryDelays = [300, 1000, 2000];
+        if (attempt < retryDelays.length) {
+          const delayMs = retryDelays[attempt];
+          console.warn(`Retrying PostgreSQL query (attempt ${attempt + 1}/${retryDelays.length}) in ${delayMs}ms...`);
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          return this.query(text, params, attempt + 1);
         }
       }
 

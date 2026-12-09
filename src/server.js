@@ -258,7 +258,7 @@ async function startServer(port = DEFAULT_PORT) {
     sendSSEUpdate().catch((error) => {
       console.error('SSE update error:', error);
     });
-  }, 5000);
+  }, 30000);
 
   // Schedule push notification check at 21:00 every day
   const scheduleEveningReminder = () => {
