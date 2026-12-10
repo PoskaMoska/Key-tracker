@@ -397,10 +397,11 @@ body.admin-mode .access-admin-log[hidden],
 }
 
 .bundle-list {
+  position: relative;
   border: 1px solid rgba(52, 65, 85, 0.7);
   border-radius: calc(var(--radius) / 1.5);
   background: rgba(15, 23, 42, 0.6);
-  max-height: 176px;
+  max-height: 212px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1007,52 +1008,71 @@ body.user-mode #btn-user-profile-menu {
 
 /* Raised/convex dock surface: slightly lighter top-lit gradient + top highlight + downward drop shadow */
 .view-buttons {
-  width: fit-content !important;
+  width: 100% !important;
   max-width: 100% !important;
   margin: 0.9rem auto 0 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 0.75rem !important;
-  gap: 0.6rem !important;
-  border: 1px solid rgba(148, 163, 184, 0.2) !important;
-  border-radius: 18px !important;
-  background: linear-gradient(180deg, rgba(44, 58, 82, 0.92) 0%, rgba(28, 39, 58, 0.98) 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  padding: 8px !important;
+  gap: 8px !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, #212f46 0%, #1a2538 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
   box-sizing: border-box !important;
 }
 
 .view-buttons .btn {
-  border-radius: 12px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  border-radius: 10px !important;
   margin: 0 !important;
-  padding: 0.5rem 0.78rem !important;
+  padding: 0.5rem 0.65rem !important;
   font-size: 0.875rem !important;
   white-space: nowrap !important;
-  flex-shrink: 0 !important;
+}
+
+.view-buttons:has(> .btn:only-child) {
+  width: fit-content !important;
+}
+
+.view-buttons .btn:only-child {
+  flex: 0 0 auto !important;
+  padding-left: 1.5rem !important;
+  padding-right: 1.5rem !important;
 }
 
 @media (max-width: 520px) {
   .view-buttons {
     width: 100% !important;
-    padding: 0.75rem !important;
-    gap: 0.6rem !important;
-    border-radius: 18px !important;
+    padding: 8px !important;
+    gap: 8px !important;
+    border-radius: 16px !important;
+  }
+  .view-buttons:has(> .btn:only-child) {
+    width: fit-content !important;
   }
   .view-buttons .btn {
-    flex: 1 1 calc(50% - 0.3rem) !important;
-    border-radius: 12px !important;
+    flex: 1 1 calc(50% - 4px) !important;
+    border-radius: 10px !important;
+  }
+  .view-buttons .btn:only-child {
+    flex: 0 0 auto !important;
+    padding-left: 1.5rem !important;
+    padding-right: 1.5rem !important;
   }
   .bundle-search-row .buttons {
-    padding: 0.75rem !important;
-    gap: 0.6rem !important;
-    border: 1px solid rgba(148, 163, 184, 0.2) !important;
-    border-radius: 18px !important;
-    background: linear-gradient(180deg, rgba(44, 58, 82, 0.92) 0%, rgba(28, 39, 58, 0.98) 100%) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
+    padding: 0 !important;
+    gap: 8px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     box-sizing: border-box !important;
   }
   .bundle-search-row .buttons .btn {
@@ -1066,5 +1086,398 @@ body.user-mode #btn-user-profile-menu {
     padding-left: 0.65rem !important;
     padding-right: 0.65rem !important;
     font-size: 0.9rem !important;
+  }
+}
+
+/* === Redesign Step 3: Quick Bundle Filter Chips === */
+.bundle-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0.5rem 0 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 2px;
+}
+
+.bundle-filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.55);
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.filter-chip:hover {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.38);
+  color: #e2e8f0;
+}
+
+.filter-chip.active {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.filter-chip__count {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+.filter-chip.active .filter-chip__count {
+  opacity: 1;
+  color: #bae6fd;
+}
+
+.filter-chip--expand {
+  margin-left: auto;
+  padding: 0.28rem 0.5rem;
+}
+
+#bundle-list {
+  transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 2-column bundle row with right-aligned status & comment pills */
+.bundle-item__title {
+  color: #e2e8f0;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.bundle-item__meta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.bundle-item__status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.bundle-item__status--free {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+}
+
+.bundle-item__status--taken {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+/* === Redesign Step 4: Live People Chips with Initials, Overdue Dot & Smooth Reveal === */
+.person-chip {
+  padding: 0.32rem 0.6rem 0.32rem 0.4rem !important;
+  border-radius: 12px !important;
+  gap: 0.5rem !important;
+  min-height: 0 !important;
+}
+
+.person-chip-name {
+  font-size: 0.9rem !important;
+}
+
+.person-chip-count {
+  min-width: 22px !important;
+  height: 22px !important;
+  font-size: 0.75rem !important;
+  padding: 0 0.35rem !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.person-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.person-chip.active {
+  background: rgba(14, 165, 233, 0.2) !important;
+  border-color: #38bdf8 !important;
+  color: #e0f2fe !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+.person-chip.active .person-chip-name {
+  color: #e0f2fe !important;
+}
+
+.person-chip.active .person-chip-count {
+  background: rgba(56, 189, 248, 0.28) !important;
+  color: #e0f2fe !important;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+}
+
+.person-chip.active .person-avatar {
+  background: rgba(56, 189, 248, 0.26) !important;
+  border-color: rgba(125, 211, 252, 0.5) !important;
+  color: #e0f2fe !important;
+}
+
+.person-phone-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.person-phone-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.72);
+  color: #94a3b8;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.person-phone-edit-btn:hover {
+  background: rgba(51, 65, 85, 0.85);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #f1f5f9;
+}
+
+.person-overdue-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+  flex-shrink: 0;
+  animation: overduePulse 2.2s ease-in-out infinite;
+}
+
+.person-chip.active .person-overdue-dot {
+  background: #fde68a;
+  box-shadow: 0 0 0 3px rgba(253, 230, 138, 0.3);
+}
+
+@keyframes overduePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(0.88); }
+}
+
+.person-chip-count {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes viewPanelSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.view-panel--animate {
+  animation: viewPanelSlideIn 0.2s ease-out;
+}
+
+/* === Redesign Step 5: Depth, Glass Cards, Status Dots & Tabular Typography === */
+body {
+  background:
+    radial-gradient(ellipse 80% 42% at 50% -8%, rgba(14, 165, 233, 0.13), transparent 70%),
+    radial-gradient(ellipse 50% 30% at 85% 15%, rgba(16, 185, 129, 0.06), transparent 65%),
+    #0b1120 !important;
+  background-attachment: fixed !important;
+}
+
+.card,
+.actions-section.card,
+.people-section.card {
+  background: rgba(24, 34, 52, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px rgba(2, 6, 23, 0.35) !important;
+}
+
+.bundle-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-right: 0.45rem;
+}
+
+.bundle-status-dot--free {
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+}
+
+.bundle-status-dot--taken {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.45);
+}
+
+.bundle-status-dot--overdue {
+  background: #ef4444;
+  box-shadow: 0 0 7px rgba(239, 68, 68, 0.65);
+}
+
+.bundle-item__zone {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.bundle-item__sep {
+  color: #475569;
+  margin: 0 0.15rem;
+}
+
+.bundle-item__tkd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+  color: #f1f5f9;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.view-bundle-time,
+.history-time,
+.history-bundle,
+.person-chip-count,
+.filter-chip__count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* === Mobile Adaptation (Keys Tab only, <= 520px) === */
+@media (max-width: 520px) {
+  .actions-section.card,
+  .people-section.card {
+    padding: 0.85rem !important;
+  }
+
+  /* Show all 4 filter chips cleanly without hiding the 4th off-screen */
+  .bundle-filter-chips {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 5px !important;
+    margin: 0.5rem 0 0.35rem !important;
+  }
+
+  .filter-chip {
+    padding: 0.24rem 0.56rem !important;
+    font-size: 0.74rem !important;
+  }
+
+  /* Keep every bundle row strictly 1 clean line on 360-420px phones */
+  .bundle-list .bundle-item {
+    flex-wrap: nowrap !important;
+    padding: 0.38rem 0.45rem !important;
+    gap: 0 !important;
+  }
+
+  .bundle-list .bundle-item input[type="checkbox"] {
+    width: 18px !important;
+    height: 18px !important;
+    margin-right: 0.45rem !important;
+    flex-shrink: 0 !important;
+  }
+
+  .bundle-status-dot {
+    width: 6px !important;
+    height: 6px !important;
+    margin-right: 0.35rem !important;
+  }
+
+  .bundle-item__title {
+    font-size: 0.82rem !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .bundle-item__meta {
+    flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+    gap: 4px !important;
+    margin-left: auto !important;
+    padding-left: 6px !important;
+  }
+
+  .bundle-item__status {
+    font-size: 0.69rem !important;
+    padding: 0.12rem 0.42rem !important;
+    max-width: 102px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bundle-list .bundle-comment {
+    font-size: 0.68rem !important;
+    padding: 0.1rem 0.38rem !important;
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Compact view-panel header & bundle items on narrow screens */
+  #view-panel .card-header {
+    padding: 0.7rem 0.85rem !important;
+    gap: 0.45rem !important;
+    flex-wrap: wrap !important;
+  }
+
+  #view-panel .card-body {
+    padding: 0.75rem !important;
+  }
+
+  #view-person-name {
+    font-size: 0.98rem !important;
+  }
+
+  .overdue-notification {
+    padding: 0.65rem 0.8rem !important;
+  }
+
+  .overdue-item-chip {
+    font-size: 0.76rem !important;
+    padding: 0.2rem 0.48rem !important;
   }
 }

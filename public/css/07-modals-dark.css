@@ -856,3 +856,783 @@
   border-width: 0 2px 2px 0 !important;
   transform: translate(-50%, -50%) rotate(45deg) !important;
 }
+
+/* === People Management Modals Redesign (Unified Glass System) === */
+#people-modal.modal-overlay .modal {
+  border-radius: 16px !important;
+  max-height: 86vh !important;
+}
+
+#people-modal.modal-overlay .modal-close,
+#password-modal.modal-overlay .modal-close,
+#edit-person-modal.modal-overlay .modal-close,
+#confirm-delete-modal.modal-overlay .modal-close {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.34) !important;
+  color: #fca5a5 !important;
+  font-size: 1.25rem !important;
+}
+
+#people-modal.modal-overlay .modal-close:hover,
+#password-modal.modal-overlay .modal-close:hover,
+#edit-person-modal.modal-overlay .modal-close:hover,
+#confirm-delete-modal.modal-overlay .modal-close:hover {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  color: #fecaca !important;
+}
+
+.people-manage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0.9rem;
+}
+
+.people-manage-search-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.people-manage-search-wrap .search-input-wrapper--inline {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 40px;
+}
+
+.people-manage-search-wrap .search-input {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+}
+
+body.admin-mode .btn-toggle-add-person {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 0.95rem;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+
+body.admin-mode .btn-toggle-add-person:hover,
+body.admin-mode .btn-toggle-add-person.active {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+}
+
+#people-modal.modal-overlay .add-person-form {
+  margin-bottom: 0.9rem;
+  animation: viewPanelSlideIn 0.2s ease-out;
+}
+
+#people-modal.modal-overlay .add-person-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}
+
+#people-modal.modal-overlay .btn-addEmployee,
+#password-modal.modal-overlay .modal-actions .btn-take,
+#edit-person-modal.modal-overlay .modal-actions .btn-take {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border: 1px solid rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  height: 38px;
+  padding: 0 1.15rem !important;
+  transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+
+#people-modal.modal-overlay .btn-addEmployee:hover,
+#password-modal.modal-overlay .modal-actions .btn-take:hover,
+#edit-person-modal.modal-overlay .modal-actions .btn-take:hover {
+  background: rgba(16, 185, 129, 0.28) !important;
+  border-color: rgba(52, 211, 153, 0.65) !important;
+  color: #a7f3d0 !important;
+}
+
+#password-modal.modal-overlay .modal-actions .btn:not(.btn-take),
+#edit-person-modal.modal-overlay .modal-actions .btn:not(.btn-take),
+#confirm-delete-modal.modal-overlay .modal-actions .btn:not(.btn-danger) {
+  background: rgba(30, 41, 59, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  color: #cbd5e1 !important;
+  border-radius: 10px !important;
+  height: 38px;
+  padding: 0 1.05rem !important;
+}
+
+#password-modal.modal-overlay .modal-actions .btn:not(.btn-take):hover,
+#edit-person-modal.modal-overlay .modal-actions .btn:not(.btn-take):hover,
+#confirm-delete-modal.modal-overlay .modal-actions .btn:not(.btn-danger):hover {
+  background: rgba(51, 65, 85, 0.85) !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+  color: #f8fafc !important;
+}
+
+#confirm-delete-modal.modal-overlay .modal-actions .btn-danger {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border: 1px solid rgba(248, 113, 113, 0.4) !important;
+  color: #fca5a5 !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  height: 38px;
+  padding: 0 1.15rem !important;
+  font-weight: 600 !important;
+}
+
+#confirm-delete-modal.modal-overlay .modal-actions .btn-danger:hover {
+  background: rgba(239, 68, 68, 0.26) !important;
+  border-color: rgba(248, 113, 113, 0.62) !important;
+  color: #fecaca !important;
+}
+
+/* Segmented role toggle [ USER | ADMIN ] */
+.role-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(71, 85, 105, 0.75);
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.role-seg-btn {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.role-seg-btn:hover {
+  color: #e2e8f0;
+}
+
+.role-seg-btn.active {
+  background: rgba(14, 165, 233, 0.2);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+/* Input with inline action icon (e.g. generate password) */
+.input-with-action {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.input-with-action input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.btn-input-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(71, 85, 105, 0.9);
+  background: rgba(15, 23, 42, 0.92);
+  color: #94a3b8;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn-input-icon:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+#password-modal.modal-overlay .btn-show-password {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  padding: 0;
+  width: 40px;
+  color: #94a3b8;
+}
+
+#password-modal.modal-overlay .btn-show-password:focus-visible {
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+}
+
+.modal-subtitle {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+/* People section head + count badge */
+.people-manage-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.people-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Upgraded employee row */
+#people-modal.modal-overlay .person-manage-item {
+  border-radius: 12px !important;
+  padding: 10px 12px !important;
+  gap: 10px !important;
+}
+
+.person-manage-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#people-modal.modal-overlay .person-manage-role--admin {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #7dd3fc !important;
+}
+
+#people-modal.modal-overlay .person-manage-role--user {
+  background: rgba(148, 163, 184, 0.12) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #94a3b8 !important;
+}
+
+.person-manage-keys-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  color: #fcd34d;
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#people-modal.modal-overlay .person-manage-actions {
+  gap: 6px !important;
+}
+
+#people-modal.modal-overlay .person-manage-actions button {
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  background: rgba(30, 41, 59, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: #94a3b8 !important;
+}
+
+#people-modal.modal-overlay .person-manage-actions .btn-edit:hover {
+  color: #7dd3fc !important;
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+}
+
+#people-modal.modal-overlay .person-manage-actions .btn-change-password:hover {
+  color: #fcd34d !important;
+  background: rgba(245, 158, 11, 0.15) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
+
+#people-modal.modal-overlay .person-manage-actions .btn-delete {
+  color: #fca5a5 !important;
+  border-color: rgba(248, 113, 113, 0.3) !important;
+  background: rgba(239, 68, 68, 0.1) !important;
+}
+
+#people-modal.modal-overlay .person-manage-actions .btn-delete:hover:not(:disabled) {
+  color: #fecaca !important;
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.55) !important;
+}
+
+#people-modal.modal-overlay .person-manage-actions .btn-delete:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  background: rgba(15, 23, 42, 0.5) !important;
+  color: #64748b !important;
+}
+
+/* Warning box inside confirm-delete modal */
+.confirm-delete-warning {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 520px) {
+  #people-modal.modal-overlay .form-grid {
+    grid-template-columns: 1fr !important;
+  }
+  #people-modal.modal-overlay .person-manage-item {
+    flex-wrap: wrap !important;
+  }
+  #people-modal.modal-overlay .person-manage-details {
+    width: 100%;
+    padding-left: 34px;
+  }
+  #people-modal.modal-overlay .person-manage-actions {
+    margin-left: auto;
+  }
+}
+
+/* === Login Screen Redesign === */
+#login-screen.login-overlay {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(14, 165, 233, 0.14), transparent 70%),
+    #0b1120 !important;
+}
+
+#login-screen .login-card {
+  width: 100%;
+  max-width: 376px !important;
+  padding: 2rem 1.75rem 1.75rem !important;
+  border-radius: 18px !important;
+  background: rgba(17, 24, 39, 0.88) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.login-brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  margin-bottom: 0.85rem;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #38bdf8;
+  box-shadow: 0 0 24px rgba(14, 165, 233, 0.18);
+}
+
+.login-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+}
+
+.login-subtitle {
+  margin: 0.3rem 0 0;
+  font-size: 0.84rem;
+  color: #94a3b8;
+}
+
+#login-screen .field {
+  margin-bottom: 0.95rem;
+}
+
+#login-screen .field label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+#login-screen .search-input {
+  width: 100% !important;
+  height: 42px !important;
+  padding: 0 0.9rem !important;
+  border-radius: 10px !important;
+  background: rgba(15, 23, 42, 0.92) !important;
+  border: 1px solid rgba(71, 85, 105, 0.85) !important;
+  color: #f8fafc !important;
+  font-size: 0.95rem !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+
+#login-screen .search-input:focus {
+  outline: none;
+  border-color: rgba(56, 189, 248, 0.8) !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16) !important;
+}
+
+/* Override Chrome bright white autofill background */
+#login-screen input:-webkit-autofill,
+#login-screen input:-webkit-autofill:hover,
+#login-screen input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #0f172a inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.login-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-password-wrap .search-input {
+  padding-right: 42px !important;
+}
+
+.login-eye-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.login-eye-btn:hover {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.login-error {
+  margin: 0.25rem 0 0.85rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.36);
+  color: #fca5a5;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+#login-screen .login-actions {
+  margin-top: 1.15rem;
+}
+
+#login-screen #btn-login {
+  width: 100%;
+  height: 42px;
+  border-radius: 10px !important;
+  background: rgba(16, 185, 129, 0.18) !important;
+  border: 1px solid rgba(52, 211, 153, 0.45) !important;
+  color: #6ee7b7 !important;
+  font-size: 0.95rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+
+#login-screen #btn-login:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.28) !important;
+  border-color: rgba(52, 211, 153, 0.68) !important;
+  color: #a7f3d0 !important;
+}
+
+#login-screen #btn-login:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* === Transfer Modal Polish === */
+#transfer-modal.modal-overlay .modal {
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, #111827 0%, #0f172a 100%) !important;
+  border: 1px solid rgba(71, 85, 105, 0.9) !important;
+}
+
+#transfer-modal.modal-overlay .modal-header {
+  background: rgba(15, 23, 42, 0.96) !important;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.95) !important;
+}
+
+#transfer-modal.modal-overlay .modal-body {
+  background: transparent !important;
+}
+
+#transfer-modal.modal-overlay .modal-close {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.34) !important;
+  color: #fca5a5 !important;
+  font-size: 1.25rem !important;
+}
+
+#transfer-modal.modal-overlay .modal-close:hover {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  color: #fecaca !important;
+}
+
+.transfer-bundles-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.transfer-toggle-all-btn {
+  border: none;
+  background: transparent;
+  color: #7dd3fc;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 2px 4px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.transfer-toggle-all-btn:hover {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.transfer-bundles-list {
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.transfer-bundle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.65);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.transfer-bundle-row:hover {
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.transfer-bundle-row.is-checked {
+  background: rgba(14, 165, 233, 0.12);
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
+.transfer-bundle-row .view-bundle-label {
+  font-size: 0.9rem;
+  color: #e2e8f0;
+}
+
+#transfer-confirm-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}
+
+/* === Unified Glass Styling for Custom Alert, Confirm & Prompt Modals === */
+#custom-alert-modal.modal-overlay,
+#custom-confirm-modal.modal-overlay,
+#custom-prompt-modal.modal-overlay {
+  background: rgba(2, 6, 23, 0.78) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+#custom-alert-modal.modal-overlay .modal,
+#custom-confirm-modal.modal-overlay .modal,
+#custom-prompt-modal.modal-overlay .modal {
+  background: linear-gradient(180deg, #111827 0%, #0f172a 100%) !important;
+  color: #e5edf7 !important;
+  border: 1px solid rgba(71, 85, 105, 0.9) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55) !important;
+}
+
+#custom-alert-modal.modal-overlay .modal-header,
+#custom-confirm-modal.modal-overlay .modal-header,
+#custom-prompt-modal.modal-overlay .modal-header {
+  background: rgba(15, 23, 42, 0.96) !important;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.95) !important;
+}
+
+#custom-alert-modal.modal-overlay .modal-header h3,
+#custom-confirm-modal.modal-overlay .modal-header h3,
+#custom-prompt-modal.modal-overlay .modal-header h3 {
+  color: #f8fafc !important;
+}
+
+#custom-alert-modal.modal-overlay .modal-body,
+#custom-confirm-modal.modal-overlay .modal-body,
+#custom-prompt-modal.modal-overlay .modal-body {
+  background: transparent !important;
+  color: #cbd5e1 !important;
+}
+
+#custom-alert-modal.modal-overlay .modal-close,
+#custom-confirm-modal.modal-overlay .modal-close,
+#custom-prompt-modal.modal-overlay .modal-close {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.34) !important;
+  color: #fca5a5 !important;
+  font-size: 1.25rem !important;
+}
+
+#custom-alert-modal.modal-overlay .modal-close:hover,
+#custom-confirm-modal.modal-overlay .modal-close:hover,
+#custom-prompt-modal.modal-overlay .modal-close:hover {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  color: #fecaca !important;
+}
+
+#custom-alert-message {
+  white-space: pre-line;
+  color: #e2e8f0 !important;
+  font-size: 0.98rem !important;
+  line-height: 1.5 !important;
+}
+
+#custom-prompt-modal .field label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+
+#custom-prompt-modal #custom-prompt-input {
+  width: 100% !important;
+  height: 42px !important;
+  padding: 0 0.9rem !important;
+  border-radius: 10px !important;
+  background: rgba(15, 23, 42, 0.92) !important;
+  border: 1px solid rgba(71, 85, 105, 0.9) !important;
+  color: #f8fafc !important;
+  font-size: 0.95rem !important;
+  box-sizing: border-box !important;
+}
+
+#custom-prompt-modal #custom-prompt-input:focus {
+  outline: none;
+  border-color: rgba(56, 189, 248, 0.8) !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18) !important;
+}
+
+#custom-alert-modal .modal-actions .btn-take,
+#custom-confirm-modal .modal-actions .btn-take,
+#custom-prompt-modal .modal-actions .btn-take {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border: 1px solid rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  height: 38px !important;
+  padding: 0 1.2rem !important;
+  font-weight: 600 !important;
+}
+
+#custom-alert-modal .modal-actions .btn-take:hover,
+#custom-confirm-modal .modal-actions .btn-take:hover,
+#custom-prompt-modal .modal-actions .btn-take:hover {
+  background: rgba(16, 185, 129, 0.28) !important;
+  border-color: rgba(52, 211, 153, 0.65) !important;
+  color: #a7f3d0 !important;
+}
+
+#custom-confirm-modal .modal-actions .btn-danger,
+#custom-prompt-modal .modal-actions .btn:not(.btn-take) {
+  background: rgba(30, 41, 59, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  color: #cbd5e1 !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  height: 38px !important;
+  padding: 0 1.1rem !important;
+}
+
+#custom-confirm-modal .modal-actions .btn-danger:hover,
+#custom-prompt-modal .modal-actions .btn:not(.btn-take):hover {
+  background: rgba(51, 65, 85, 0.85) !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+  color: #f8fafc !important;
+}

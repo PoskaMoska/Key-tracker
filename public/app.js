@@ -44,12 +44,23 @@ window.showCustomAlert = function(message) {
     const okBtn = document.getElementById('custom-alert-ok-btn');
     const closeBtn = document.getElementById('close-custom-alert-modal');
     if (!modal || !msgEl || !okBtn) {
-      alert(message);
+      console.warn('Custom alert modal missing:', message);
       resolve();
       return;
     }
     msgEl.textContent = message;
-    const cleanup = () => { modal.style.display = 'none'; resolve(); };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' || e.key === 'Enter') cleanup();
+    };
+    const onOverlayClick = (e) => {
+      if (e.target === modal) cleanup();
+    };
+    const cleanup = () => {
+      document.removeEventListener('keydown', onKeyDown);
+      modal.removeEventListener('click', onOverlayClick);
+      modal.style.display = 'none';
+      resolve();
+    };
     const newOk = okBtn.cloneNode(true);
     okBtn.parentNode.replaceChild(newOk, okBtn);
     newOk.addEventListener('click', cleanup);
@@ -58,7 +69,73 @@ window.showCustomAlert = function(message) {
       closeBtn.parentNode.replaceChild(newClose, closeBtn);
       newClose.addEventListener('click', cleanup);
     }
+    document.addEventListener('keydown', onKeyDown);
+    modal.addEventListener('click', onOverlayClick);
     modal.style.display = 'flex';
+  });
+};
+
+window.showCustomPrompt = function({ title = 'Ввод данных', subtitle = '', label = 'Значение:', value = '', placeholder = '' } = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('custom-prompt-modal');
+    const titleEl = document.getElementById('custom-prompt-title');
+    const subtitleEl = document.getElementById('custom-prompt-subtitle');
+    const labelEl = document.getElementById('custom-prompt-label');
+    const inputEl = document.getElementById('custom-prompt-input');
+    const okBtn = document.getElementById('custom-prompt-ok-btn');
+    const cancelBtn = document.getElementById('custom-prompt-cancel-btn');
+    const closeBtn = document.getElementById('close-custom-prompt-modal');
+    if (!modal || !inputEl || !okBtn || !cancelBtn) {
+      resolve(null);
+      return;
+    }
+
+    if (titleEl) titleEl.textContent = title;
+    if (subtitleEl) {
+      subtitleEl.textContent = subtitle || '';
+      subtitleEl.style.display = subtitle ? '' : 'none';
+    }
+    if (labelEl) labelEl.textContent = label;
+    inputEl.value = value || '';
+    inputEl.placeholder = placeholder || '';
+
+    const finish = (result) => {
+      document.removeEventListener('keydown', onKeyDown);
+      modal.removeEventListener('click', onOverlayClick);
+      modal.style.display = 'none';
+      resolve(result);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') finish(null);
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finish(inputEl.value);
+      }
+    };
+    const onOverlayClick = (e) => {
+      if (e.target === modal) finish(null);
+    };
+
+    const newOk = okBtn.cloneNode(true);
+    const newCancel = cancelBtn.cloneNode(true);
+    okBtn.parentNode.replaceChild(newOk, okBtn);
+    cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
+    newOk.addEventListener('click', () => finish(inputEl.value));
+    newCancel.addEventListener('click', () => finish(null));
+
+    if (closeBtn) {
+      const newClose = closeBtn.cloneNode(true);
+      closeBtn.parentNode.replaceChild(newClose, closeBtn);
+      newClose.addEventListener('click', () => finish(null));
+    }
+
+    document.addEventListener('keydown', onKeyDown);
+    modal.addEventListener('click', onOverlayClick);
+    modal.style.display = 'flex';
+    setTimeout(() => {
+      inputEl.focus();
+      inputEl.select();
+    }, 30);
   });
 };
 
@@ -321,7 +398,26 @@ window.showCustomAlert = function(message) {
     modal.style.display = 'flex';
   }
 
+  function showLoginError(message) {
+    const errEl = document.getElementById('login-error');
+    if (errEl) {
+      errEl.textContent = message;
+      errEl.style.display = 'block';
+    } else {
+      showCustomAlert(message);
+    }
+  }
+
+  function clearLoginError() {
+    const errEl = document.getElementById('login-error');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.style.display = 'none';
+    }
+  }
+
   async function login(name, password) {
+    clearLoginError();
     try {
       console.log('Attempting login for:', name);
       const res = await fetch(API_BASE + '/api/login', {
@@ -332,7 +428,7 @@ window.showCustomAlert = function(message) {
       const data = await res.json();
       console.log('Login response:', res.status, data);
       if (!res.ok) {
-        alert(data.error || 'Ошибка входа');
+        showLoginError(data.error || 'Неверный логин или пароль');
         return false;
       }
       authToken = data.token;
@@ -342,11 +438,12 @@ window.showCustomAlert = function(message) {
       if (data.persistentToken) {
         localStorage.setItem('persistentToken', data.persistentToken);
       }
+      clearLoginError();
       updateUI();
       return true;
     } catch (e) {
       console.error('Login error:', e);
-      alert('Ошибка соединения с сервером: ' + e.message);
+      showLoginError('Ошибка соединения с сервером');
       return false;
     }
   }
@@ -484,22 +581,45 @@ function updateUI() {
     return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
   }
 
+  const btnLoginTogglePassword = document.getElementById('btn-login-toggle-password');
+  if (btnLoginTogglePassword && loginPasswordInput) {
+    btnLoginTogglePassword.addEventListener('click', () => {
+      const showing = loginPasswordInput.type === 'text';
+      loginPasswordInput.type = showing ? 'password' : 'text';
+      const eye = btnLoginTogglePassword.querySelector('.icon-eye');
+      const eyeOff = btnLoginTogglePassword.querySelector('.icon-eye-off');
+      if (eye) eye.style.display = showing ? '' : 'none';
+      if (eyeOff) eyeOff.style.display = showing ? 'none' : '';
+      btnLoginTogglePassword.title = showing ? 'Показать пароль' : 'Скрыть пароль';
+    });
+  }
+
+  if (loginNameInput) loginNameInput.addEventListener('input', clearLoginError);
+  if (loginPasswordInput) loginPasswordInput.addEventListener('input', clearLoginError);
+
   if (btnLogin) {
     btnLogin.addEventListener('click', async () => {
       const name = loginNameInput.value.trim();
       const password = loginPasswordInput.value;
 
       if (!name || !password) {
-        alert('Заполните все поля');
+        showLoginError('Введи имя пользователя и пароль');
         return;
       }
 
-      const success = await login(name, password);
-      if (success) {
-        console.log('Авторизация успешна');
-        load();
-        renderPeopleSelect();
-        initPushNotifications();
+      btnLogin.disabled = true;
+      btnLogin.textContent = 'Вход...';
+      try {
+        const success = await login(name, password);
+        if (success) {
+          console.log('Авторизация успешна');
+          load();
+          renderPeopleSelect();
+          initPushNotifications();
+        }
+      } finally {
+        btnLogin.disabled = false;
+        btnLogin.textContent = 'Войти';
       }
     });
   }
@@ -709,7 +829,7 @@ document.addEventListener('DOMContentLoaded', () => {
    function buildAddressCardTkdDetails(addr) {
       const entries = getDisplayTkdEntries(addr);
       if (!entries.length) {
-        return '<div class="address-card__tkd-empty">Нет данных ТКД — добавьте в форме редактирования (✎).</div>';
+        return '<div class="address-card__tkd-empty">Нет данных ТКД — добавь в форме редактирования (✎).</div>';
       }
       const sorted = [...entries].sort((a, b) => {
         const an = parseInt(String(a.entrance || '').trim(), 10);
@@ -1256,14 +1376,41 @@ function showValidationErrors(errors, options = {}) {
      modal.style.display = 'flex';
    }
 
+   function getHeldBundlesCount(personNameStr) {
+     if (!personNameStr || !state || typeof state !== 'object') return 0;
+     let count = 0;
+     Object.values(state).forEach((entry) => {
+       if (entry && entry.personName === personNameStr) count++;
+     });
+     return count;
+   }
+
+   function generateSimplePassword() {
+     return String(Math.floor(100000 + Math.random() * 900000));
+   }
+
    function openPersonDeleteModal(person) {
      const modal = document.getElementById('confirm-delete-modal');
      const messageEl = document.getElementById('confirm-delete-message');
 
      if (!modal || !messageEl || !person) return;
+     if (currentUser && person.name === currentUser.name) {
+       showCustomAlert('Нельзя удалить свой собственный аккаунт.');
+       return;
+     }
 
      pendingDeleteAction = { type: 'person', personId: person.id };
-     messageEl.textContent = `Удалить сотрудника ${person.name}?`;
+     const heldCount = getHeldBundlesCount(person.name);
+     messageEl.innerHTML = '';
+     const mainText = document.createElement('div');
+     mainText.textContent = `Удалить сотрудника ${person.name}?`;
+     messageEl.appendChild(mainText);
+     if (heldCount > 0) {
+       const warn = document.createElement('div');
+       warn.className = 'confirm-delete-warning';
+       warn.textContent = `⚠️ У сотрудника сейчас на руках связок: ${heldCount}. Лучше сначала вернуть или передать их другому сотруднику.`;
+       messageEl.appendChild(warn);
+     }
      modal.style.display = 'flex';
    }
 
@@ -1290,7 +1437,7 @@ function showValidationErrors(errors, options = {}) {
     function openAddressMap(address) {
       if (address && !address.toLowerCase().includes("\u0447\u0435\u0440\u043A\u0430\u0441\u0438")) { address = address + ", \u0427\u0435\u0440\u043A\u0430\u0441\u0438"; }
       if (!address) {
-        alert('Адрес не найден');
+        showCustomAlert('Адрес не найден');
         return;
       }
 
@@ -1376,7 +1523,7 @@ function showValidationErrors(errors, options = {}) {
           <div class="zone-empty">
             <div class="zone-empty-icon">🏠</div>
             <div class="zone-empty-text">Пока ничего нет</div>
-            <div class="zone-empty-hint">Нажмите "Добавить адрес"</div>
+            <div class="zone-empty-hint">Нажми "Добавить адрес"</div>
           </div>
         `;
       } else {
@@ -1503,7 +1650,7 @@ function showValidationErrors(errors, options = {}) {
             const address = streetSpan ? streetSpan.textContent.trim() : null;
             
             if (!address) {
-              alert('Адрес не найден');
+              showCustomAlert('Адрес не найден');
               return;
             }
             openAddressMap(address);
@@ -2142,7 +2289,7 @@ saveZoneAccessData();
     const failed = results.filter((r) => r.status === 'rejected');
     if (failed.length) {
       console.error('Ошибка при возврате связок', failed);
-      alert('Некоторые связки не удалось вернуть. Попробуй еще раз.');
+      showCustomAlert('Некоторые связки не удалось вернуть. Попробуй еще раз.');
     }
 
     // Удаляем успешно возвращенные связки из выбора
@@ -2174,7 +2321,7 @@ saveZoneAccessData();
     } catch (e) {
       console.error('Ошибка "вернуть"', e);
       if (!quiet) {
-        alert('Не удалось сохранить на сервере. Попробуй еще раз.');
+        showCustomAlert('Не удалось сохранить на сервере. Попробуй еще раз.');
       }
       throw e;
     }
@@ -2192,7 +2339,7 @@ saveZoneAccessData();
       await load();
     } catch (e) {
       console.error('Ошибка сохранения комментария', e);
-      alert('Не удалось сохранить комментарий на сервере.');
+      showCustomAlert('Не удалось сохранить комментарий на сервере.');
     }
   }
 
@@ -2223,7 +2370,7 @@ saveZoneAccessData();
         return;
       }
       if (!res.ok) {
-        alert(data.error || 'Не удалось добавить сотрудника');
+        showCustomAlert(data.error || 'Не удалось добавить сотрудника');
         return;
       }
       showEmployeeCreatedModal(n, isAdminValue ? 'ADMIN' : 'USER', pw);
@@ -2231,12 +2378,12 @@ saveZoneAccessData();
       renderPeopleManageList();
       return;
       // Show success message
-      alert(`Сотрудник создан!\n\nЛогин: ${n}\n\nРоль: ${isAdminValue ? 'ADMIN' : 'USER'}\n\nПароль: ${pw}`);
+      showCustomAlert(`Сотрудник создан!\n\nЛогин: ${n}\n\nРоль: ${isAdminValue ? 'ADMIN' : 'USER'}\n\nПароль: ${pw}`);
       await loadPeople();
       renderPeopleManageList();
     } catch (e) {
       console.error('Ошибка добавления сотрудника', e);
-      alert('Не удалось добавить сотрудника: ' + e.message);
+      showCustomAlert('Не удалось добавить сотрудника: ' + e.message);
     }
   }
 
@@ -2255,7 +2402,7 @@ saveZoneAccessData();
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Не удалось обновить сотрудника');
+        showCustomAlert(data.error || 'Не удалось обновить сотрудника');
         return;
       }
       await loadPeople();
@@ -2263,7 +2410,7 @@ saveZoneAccessData();
       renderViewPanel();
     } catch (e) {
       console.error('Ошибка обновления сотрудника', e);
-      alert('Не удалось обновить сотрудника.');
+      showCustomAlert('Не удалось обновить сотрудника.');
     }
   }
 
@@ -2279,20 +2426,20 @@ saveZoneAccessData();
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Не удалось удалить сотрудника');
+        showCustomAlert(data.error || 'Не удалось удалить сотрудника');
         return;
       }
       await loadPeople();
       renderPeopleManageList();
     } catch (e) {
       console.error('Ошибка удаления сотрудника', e);
-      alert('Не удалось удалить сотрудника.');
+      showCustomAlert('Не удалось удалить сотрудника.');
     }
   }
 
   async function changePassword(id, newPassword) {
     if (!newPassword || newPassword.length < 4) {
-      alert('Пароль должен быть не менее 4 символов');
+      showCustomAlert('Пароль должен быть не менее 4 символов');
       return;
     }
     try {
@@ -2306,13 +2453,13 @@ saveZoneAccessData();
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Не удалось изменить пароль');
+        showCustomAlert(data.error || 'Не удалось изменить пароль');
         return;
       }
-      alert('Пароль успешно изменен');
+      showCustomAlert('Пароль успешно изменен');
     } catch (e) {
       console.error('Ошибка изменения пароля', e);
-      alert('Не удалось изменить пароль.');
+      showCustomAlert('Не удалось изменить пароль.');
     }
   }
 
@@ -2554,7 +2701,26 @@ saveZoneAccessData();
     });
   }
 
+  function updateBundleCatalogFooter() {
+    const selectedEl = document.getElementById('bundle-catalog-selected');
+    const takeBtn = document.getElementById('bundle-modal-take');
+    const resetBtn = document.getElementById('bundle-modal-reset');
+    const count = selectedBundleIds.size;
+    if (selectedEl) {
+      selectedEl.textContent = count > 0 ? `Выбрано: ${count}` : 'Выбери связки';
+      selectedEl.classList.toggle('bundle-catalog-selected--active', count > 0);
+    }
+    if (resetBtn) {
+      resetBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+    if (takeBtn) {
+      takeBtn.disabled = count === 0;
+      takeBtn.style.opacity = count === 0 ? '0.5' : '';
+    }
+  }
+
   function updateSelectedBundlesDisplay() {
+    updateBundleCatalogFooter();
     try {
       localStorage.setItem('pendingSelectedBundles', JSON.stringify(Array.from(selectedBundleIds)));
     } catch (e) {}
@@ -2663,6 +2829,18 @@ saveZoneAccessData();
      modalZoneSelect.value = '';
    }
 
+  var historyFilterAction = 'all';
+
+  function getHistoryDayLabel(date) {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const diffDays = Math.round((startOfToday - startOfDay) / 86400000);
+    if (diffDays === 0) return 'Сегодня';
+    if (diffDays === 1) return 'Вчера';
+    return date.toLocaleDateString('uk-UA');
+  }
+
   function renderHistory() {
     if (!historyList) return;
     if (history.length === 0) {
@@ -2670,11 +2848,17 @@ saveZoneAccessData();
       return;
     }
     historyList.innerHTML = '';
-    
-    // Filter by bundle and person
+
+    // Filter by bundle, person, and action
     let filteredHistory = history;
     if (historyFilterBundle) {
-      filteredHistory = filteredHistory.filter(h => h.bundleId && h.bundleId.includes(historyFilterBundle));
+      const bundleNeedle = historyFilterBundle.toLowerCase();
+      filteredHistory = filteredHistory.filter((h) => {
+        if (!h.bundleId) return false;
+        const raw = h.bundleId.toLowerCase();
+        const shortId = raw.startsWith('zone_') ? raw.replace('zone_', '') : raw;
+        return raw.includes(bundleNeedle) || shortId.includes(bundleNeedle);
+      });
     }
     if (historyFilterPerson) {
       filteredHistory = filteredHistory.filter(h =>
@@ -2683,14 +2867,36 @@ saveZoneAccessData();
         h.action === `transfer:${historyFilterPerson}`
       );
     }
-    
+    if (historyFilterAction && historyFilterAction !== 'all') {
+      filteredHistory = filteredHistory.filter((h) => {
+        if (historyFilterAction === 'take') return h.action === 'take';
+        if (historyFilterAction === 'return') return h.action === 'return';
+        if (historyFilterAction === 'transfer') return Boolean(h.action && h.action.startsWith('transfer:'));
+        return true;
+      });
+    }
+
     // Сортируем историю по времени: новые события вверху
     filteredHistory.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-    
+
+    if (!filteredHistory.length) {
+      historyList.innerHTML = '<p class="empty-message">Нет записей по выбранному фильтру</p>';
+    }
+
+    let lastDayKey = '';
     filteredHistory.forEach(h => {
+      const date = new Date(h.timestamp);
+      const dayKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+      if (dayKey !== lastDayKey) {
+        lastDayKey = dayKey;
+        const divider = document.createElement('div');
+        divider.className = 'history-day-divider';
+        divider.textContent = getHistoryDayLabel(date);
+        historyList.appendChild(divider);
+      }
+
       const item = document.createElement('div');
       item.className = 'history-item';
-      const date = new Date(h.timestamp);
       const dateStr = date.toLocaleDateString('uk-UA');
       const timeStr = date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
 
@@ -2718,9 +2924,23 @@ saveZoneAccessData();
       item.innerHTML = `
         <span class="history-person">${escapeHtml(h.personName || 'Неизвестно')}</span>
         <span class="history-action ${actionClass}">${actionText}</span>
-        <span class="history-bundle">${escapeHtml(bundleDisplay)}</span>
-        <span class="history-time">${dateStr} ${timeStr}</span>
+        <button type="button" class="history-bundle history-bundle--clickable" title="Показать историю этой связки">${escapeHtml(bundleDisplay)}</button>
+        <span class="history-time" title="${escapeHtml(dateStr + ' ' + timeStr)}">${timeStr}</span>
       `;
+
+      const bundleBtn = item.querySelector('.history-bundle--clickable');
+      if (bundleBtn && bundleDisplay) {
+        bundleBtn.addEventListener('click', () => {
+          if (historyBundleFilter) {
+            historyBundleFilter.value = bundleDisplay;
+            historyBundleFilter.dispatchEvent(new Event('input', { bubbles: true }));
+          } else {
+            historyFilterBundle = bundleDisplay;
+            loadHistory({ append: false });
+          }
+        });
+      }
+
       historyList.appendChild(item);
     });
 
@@ -2729,7 +2949,7 @@ saveZoneAccessData();
       loadMoreWrap.style.cssText = 'display: flex; justify-content: center; padding: 0.75rem 0 0.25rem;';
       const loadMoreBtn = document.createElement('button');
       loadMoreBtn.type = 'button';
-      loadMoreBtn.className = 'btn btn-secondary';
+      loadMoreBtn.className = 'btn btn-ghost-action history-load-more-btn';
       loadMoreBtn.textContent = 'Показать ещё';
       loadMoreBtn.addEventListener('click', async () => {
         loadMoreBtn.disabled = true;
@@ -2795,264 +3015,303 @@ saveZoneAccessData();
     field.style.display = 'none';
   }
 
-  function renderPeopleManageList() {
-    if (!peopleManageList) return;
-    if (!Array.isArray(people)) people = [];
-    peopleManageList.innerHTML = '';
-    if (people.length === 0) {
-      peopleManageList.innerHTML = '<p class="empty-message">Список сотрудников пуст</p>';
-      return;
-    }
-    const isCurrentUserAdmin = isAdmin();
-    people.forEach((p) => {
-      const item = document.createElement('div');
-      item.className = 'person-manage-item';
-      item.innerHTML = `
-        <div class="person-manage-header">
-          <span class="person-manage-name">${escapeHtml(p.name)}</span>
-          <span class="person-manage-role">${p.isAdmin ? '👑 ADMIN' : '👤 USER'}</span>
-        </div>
-        <div class="person-manage-details">
-          <span class="person-manage-phone">${p.phone ? escapeHtml(p.phone) : '—'}</span>
-        </div>
-        ${isCurrentUserAdmin ? `
-        <label class="admin-checkbox">
-          <input type="checkbox" data-id="${p.id}" ${p.isAdmin ? 'checked' : ''}> Админ
-        </label>
-        ` : ''}
-        ${isCurrentUserAdmin ? `
-        <div class="person-manage-actions">
-          <button type="button" class="btn-edit" data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-admin="${p.isAdmin || false}" title="Редактировать">✏️</button>
-          <button type="button" class="btn-change-password" data-id="${p.id}" title="Сменить пароль">🔑</button>
-          <button type="button" class="btn-delete" data-id="${p.id}" title="Удалить">🗑️</button>
-        </div>
-        ` : ''}
-      `;
-      peopleManageList.appendChild(item);
+  var peopleManageSearchQuery = '';
+  var peopleModalsInitialized = false;
+  var currentEditPersonId = null;
+  var currentPasswordPerson = null;
+
+  function syncRoleSegmented(containerId, roleValue) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const normalized = roleValue === 'ADMIN' ? 'ADMIN' : 'USER';
+    el.querySelectorAll('.role-seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.role === normalized);
     });
-    // Add event listeners
-    peopleManageList.querySelectorAll('.btn-edit').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!isAdmin()) return;
-        const id = parseInt(btn.dataset.id);
-        const person = people.find(p => p.id === id);
-        if (!person) return;
-        
-        // Show edit person modal
-        openEditPersonModal(person);
-      });
-    });
-    // Add password change button handler - open modal
-    peopleManageList.querySelectorAll('.btn-change-password').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!isAdmin()) return;
-        const id = parseInt(btn.dataset.id);
-        const person = people.find(p => p.id === id);
-        if (!person) return;
-        
-        // Show password change modal
-        openPasswordModal(person);
-      });
-    });
-    
-    // Password modal elements
+  }
+
+  function setPasswordEyeState(isVisible) {
+    const btnShowPassword = document.getElementById('btn-show-password');
+    if (!btnShowPassword) return;
+    const eye = btnShowPassword.querySelector('.icon-eye');
+    const eyeOff = btnShowPassword.querySelector('.icon-eye-off');
+    if (eye) eye.style.display = isVisible ? 'none' : '';
+    if (eyeOff) eyeOff.style.display = isVisible ? '' : 'none';
+    btnShowPassword.title = isVisible ? 'Скрыть пароль' : 'Показать пароль';
+  }
+
+  function initPeopleSubModalsOnce() {
+    if (peopleModalsInitialized) return;
+    peopleModalsInitialized = true;
+
     const passwordModal = document.getElementById('password-modal');
     const closePasswordModal = document.getElementById('close-password-modal');
     const passwordModalCurrent = document.getElementById('password-modal-current');
     const passwordModalNew = document.getElementById('password-modal-new');
     const passwordModalCancel = document.getElementById('password-modal-cancel');
     const passwordModalSave = document.getElementById('password-modal-save');
-    
-     // Edit person modal elements
-     const editPersonModal = document.getElementById('edit-person-modal');
-     const closeEditPersonModal = document.getElementById('close-edit-person-modal');
-     const editPersonModalName = document.getElementById('edit-person-modal-name');
-     const editPersonModalPhone = document.getElementById('edit-person-modal-phone');
-     const editPersonModalRole = document.getElementById('edit-person-modal-role');
-     const editPersonModalCancel = document.getElementById('edit-person-modal-cancel');
-     const editPersonModalSave = document.getElementById('edit-person-modal-save');
-    
-    let currentEditPersonId = null;
-    
-    function openPasswordModal(person) {
-      currentEditPersonId = person.id;
-      passwordModalCurrent.textContent = '••••••••';
-      passwordModalNew.value = '';
-      passwordModal.style.display = 'flex';
-    }
-    
-    // Add event listener for show password button
     const btnShowPassword = document.getElementById('btn-show-password');
-    if (btnShowPassword) {
+    const btnCopyCredentials = document.getElementById('btn-copy-credentials');
+    const btnGenModalPassword = document.getElementById('btn-gen-modal-password');
+
+    const editPersonModal = document.getElementById('edit-person-modal');
+    const closeEditPersonModal = document.getElementById('close-edit-person-modal');
+    const editPersonModalName = document.getElementById('edit-person-modal-name');
+    const editPersonModalPhone = document.getElementById('edit-person-modal-phone');
+    const editPersonModalRole = document.getElementById('edit-person-modal-role');
+    const editPersonModalCancel = document.getElementById('edit-person-modal-cancel');
+    const editPersonModalSave = document.getElementById('edit-person-modal-save');
+
+    const closePasswordModalFn = () => {
+      if (passwordModal) passwordModal.style.display = 'none';
+      currentEditPersonId = null;
+      currentPasswordPerson = null;
+    };
+
+    if (btnShowPassword && passwordModalCurrent) {
       btnShowPassword.addEventListener('click', async () => {
         if (passwordModalCurrent.textContent === '••••••••') {
-          // Show real password
           if (currentEditPersonId !== null) {
             const realPassword = await getPersonPassword(currentEditPersonId);
             if (realPassword) {
               passwordModalCurrent.textContent = realPassword;
-              btnShowPassword.textContent = '🙈';
-              btnShowPassword.title = 'Скрыть пароль';
+              setPasswordEyeState(true);
             } else {
-              alert('Не удалось получить пароль сотрудника');
+              showCustomAlert('Не удалось получить пароль сотрудника');
             }
           }
         } else {
-          // Hide password
           passwordModalCurrent.textContent = '••••••••';
-          btnShowPassword.textContent = '👁️';
-          btnShowPassword.title = 'Показать пароль';
+          setPasswordEyeState(false);
         }
       });
     }
-    
-    function closePasswordModalFn() {
-      passwordModal.style.display = 'none';
-      currentEditPersonId = null;
-    }
-    
-    if (closePasswordModal) {
-      closePasswordModal.addEventListener('click', closePasswordModalFn);
-    }
-    
-    if (passwordModalCancel) {
-      passwordModalCancel.addEventListener('click', closePasswordModalFn);
-    }
-    
-    if (passwordModal) {
-      passwordModal.addEventListener('click', (e) => {
-        if (e.target === passwordModal) {
-          closePasswordModalFn();
+
+    if (btnCopyCredentials && passwordModalCurrent) {
+      btnCopyCredentials.addEventListener('click', async () => {
+        if (!currentPasswordPerson || currentEditPersonId === null) return;
+        let pwd = passwordModalCurrent.textContent;
+        if (!pwd || pwd === '••••••••') {
+          pwd = await getPersonPassword(currentEditPersonId);
         }
-      });
-    }
-    
-    if (passwordModalSave) {
-      passwordModalSave.addEventListener('click', async () => {
-        const newPassword = passwordModalNew.value;
-        
-        if (!newPassword || newPassword.length < 4) {
-          alert('Пароль должен быть не менее 4 символов');
+        if (!pwd) {
+          showCustomAlert('Не удалось получить пароль для копирования');
           return;
         }
-        
+        const text = `Логин: ${currentPasswordPerson.name}\nПароль: ${pwd}`;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (err) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        const copyIcon = btnCopyCredentials.querySelector('.icon-copy');
+        const copiedIcon = btnCopyCredentials.querySelector('.icon-copied');
+        if (copyIcon) copyIcon.style.display = 'none';
+        if (copiedIcon) copiedIcon.style.display = '';
+        setTimeout(() => {
+          if (copyIcon) copyIcon.style.display = '';
+          if (copiedIcon) copiedIcon.style.display = 'none';
+        }, 1600);
+      });
+    }
+
+    if (btnGenModalPassword && passwordModalNew) {
+      btnGenModalPassword.addEventListener('click', () => {
+        passwordModalNew.value = generateSimplePassword();
+        passwordModalNew.focus();
+      });
+    }
+
+    if (closePasswordModal) closePasswordModal.addEventListener('click', closePasswordModalFn);
+    if (passwordModalCancel) passwordModalCancel.addEventListener('click', closePasswordModalFn);
+    if (passwordModal) {
+      passwordModal.addEventListener('click', (e) => {
+        if (e.target === passwordModal) closePasswordModalFn();
+      });
+    }
+    if (passwordModalSave) {
+      passwordModalSave.addEventListener('click', async () => {
+        const newPassword = passwordModalNew ? passwordModalNew.value.trim() : '';
+        if (!newPassword || newPassword.length < 4) {
+          showCustomAlert('Пароль должен быть не менее 4 символов');
+          return;
+        }
         if (currentEditPersonId !== null) {
           await changePassword(currentEditPersonId, newPassword);
           closePasswordModalFn();
         }
       });
     }
-    
-    // Enter key in password field
     if (passwordModalNew) {
       passwordModalNew.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          passwordModalSave.click();
+        if (e.key === 'Enter' && passwordModalSave) passwordModalSave.click();
+      });
+    }
+
+    // Edit person modal segmented role toggle
+    const editRoleSeg = document.getElementById('edit-person-role-segmented');
+    if (editRoleSeg) {
+      editRoleSeg.querySelectorAll('.role-seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const role = btn.dataset.role || 'USER';
+          if (editPersonModalRole) editPersonModalRole.value = role;
+          syncRoleSegmented('edit-person-role-segmented', role);
+        });
+      });
+    }
+
+    const closeEditPersonModalFn = () => {
+      if (editPersonModal) editPersonModal.style.display = 'none';
+      currentEditPersonId = null;
+    };
+
+    if (closeEditPersonModal) closeEditPersonModal.addEventListener('click', closeEditPersonModalFn);
+    if (editPersonModalCancel) editPersonModalCancel.addEventListener('click', closeEditPersonModalFn);
+    if (editPersonModal) {
+      editPersonModal.addEventListener('click', (e) => {
+        if (e.target === editPersonModal) closeEditPersonModalFn();
+      });
+    }
+    if (editPersonModalSave) {
+      editPersonModalSave.addEventListener('click', async () => {
+        const name = editPersonModalName ? editPersonModalName.value.trim() : '';
+        const phone = editPersonModalPhone ? editPersonModalPhone.value.trim() : '';
+        if (!name) {
+          showCustomAlert('Введи ФИО сотрудника');
+          return;
+        }
+        if (currentEditPersonId !== null) {
+          const isAdminValue = editPersonModalRole ? editPersonModalRole.value === 'ADMIN' : null;
+          await updatePerson(currentEditPersonId, name, phone, isAdminValue);
+          await loadPeople();
+          renderPeopleManageList();
+          closeEditPersonModalFn();
         }
       });
     }
-    
-    function openEditPersonModal(person) {
-      currentEditPersonId = person.id;
-      editPersonModalName.value = person.name;
-      editPersonModalPhone.value = person.phone || '';
-      if (editPersonModalRole) editPersonModalRole.value = person.isAdmin ? 'ADMIN' : 'USER';
-      editPersonModal.style.display = 'flex';
-    }
-    
-      // Очистка формы без закрытия окна (для кнопки "Отмена")
-      function clearEditPersonForm() {
-        if (editPersonModalName) editPersonModalName.value = '';
-        if (editPersonModalPhone) editPersonModalPhone.value = '';
-        if (editPersonModalRole) editPersonModalRole.value = '';
-        // Снимаем классы ошибок
-        if (editPersonModalName) editPersonModalName.classList.remove('input-error');
-        if (editPersonModalPhone) editPersonModalPhone.classList.remove('input-error');
-        if (editPersonModalRole) editPersonModalRole.classList.remove('input-error');
-      }
-
-      // Закрытие модального окна с очисткой (для крестика и клика по overlay)
-      function closeEditPersonModalFn() {
-        editPersonModal.style.display = 'none';
-        clearEditPersonForm();
-        currentEditPersonId = null;
-      }
-
-      if (closeEditPersonModal) {
-        closeEditPersonModal.addEventListener('click', closeEditPersonModalFn);
-      }
-
-      if (editPersonModal) {
-       editPersonModal.addEventListener('click', (e) => {
-         if (e.target === editPersonModal) {
-           closeEditPersonModalFn();
-         }
-       });
-     }
-    
-      if (editPersonModalSave) {
-        editPersonModalSave.addEventListener('click', async () => {
-          const name = editPersonModalName.value.trim();
-          const phone = editPersonModalPhone.value.trim();
-
-          if (!name) {
-            alert('Введите ФИО сотрудника');
-            return;
-          }
-
-          if (currentEditPersonId !== null) {
-            const isAdminValue = editPersonModalRole ? editPersonModalRole.value === 'ADMIN' : null;
-            await updatePerson(currentEditPersonId, name, phone, isAdminValue);
-            await loadPeople();
-            renderPeopleManageList();
-            closeEditPersonModalFn();
-          }
-        });
-      }
-
-      if (editPersonModalCancel) {
-        editPersonModalCancel.addEventListener('click', clearEditPersonForm);
-      }
-    
-    // Enter key in phone field
     if (editPersonModalPhone) {
       editPersonModalPhone.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          editPersonModalSave.click();
-        }
+        if (e.key === 'Enter' && editPersonModalSave) editPersonModalSave.click();
       });
     }
-    peopleManageList.querySelectorAll('.btn-delete').forEach(btn => {
+  }
+
+  function openPasswordModal(person) {
+    initPeopleSubModalsOnce();
+    const passwordModal = document.getElementById('password-modal');
+    const passwordModalCurrent = document.getElementById('password-modal-current');
+    const passwordModalNew = document.getElementById('password-modal-new');
+    const personNameSub = document.getElementById('password-modal-person-name');
+    currentEditPersonId = person.id;
+    currentPasswordPerson = person;
+    if (personNameSub) personNameSub.textContent = person.name;
+    if (passwordModalCurrent) passwordModalCurrent.textContent = '••••••••';
+    setPasswordEyeState(false);
+    if (passwordModalNew) passwordModalNew.value = '';
+    if (passwordModal) passwordModal.style.display = 'flex';
+  }
+
+  function openEditPersonModal(person) {
+    initPeopleSubModalsOnce();
+    const editPersonModal = document.getElementById('edit-person-modal');
+    const editPersonModalName = document.getElementById('edit-person-modal-name');
+    const editPersonModalPhone = document.getElementById('edit-person-modal-phone');
+    const editPersonModalRole = document.getElementById('edit-person-modal-role');
+    currentEditPersonId = person.id;
+    if (editPersonModalName) editPersonModalName.value = person.name;
+    if (editPersonModalPhone) editPersonModalPhone.value = person.phone || '';
+    const roleVal = person.isAdmin ? 'ADMIN' : 'USER';
+    if (editPersonModalRole) editPersonModalRole.value = roleVal;
+    syncRoleSegmented('edit-person-role-segmented', roleVal);
+    if (editPersonModal) editPersonModal.style.display = 'flex';
+  }
+
+  function renderPeopleManageList() {
+    initPeopleSubModalsOnce();
+    if (!peopleManageList) return;
+    if (!Array.isArray(people)) people = [];
+    peopleManageList.innerHTML = '';
+
+    const q = String(peopleManageSearchQuery || '').trim().toLowerCase();
+    const filteredPeople = q
+      ? people.filter((p) => {
+          const name = String(p.name || '').toLowerCase();
+          const phone = String(p.phone || '').toLowerCase();
+          return name.includes(q) || phone.includes(q);
+        })
+      : people;
+
+    const countEl = document.getElementById('people-manage-count');
+    if (countEl) {
+      countEl.textContent = q ? `${filteredPeople.length} / ${people.length}` : String(people.length);
+    }
+
+    if (filteredPeople.length === 0) {
+      peopleManageList.innerHTML = `<p class="empty-message">${q ? 'Никого не найдено' : 'Список сотрудников пуст'}</p>`;
+      return;
+    }
+
+    const isCurrentUserAdmin = isAdmin();
+    const svgEdit = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+    const svgKey = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>';
+    const svgTrash = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+
+    filteredPeople.forEach((p) => {
+      const item = document.createElement('div');
+      item.className = 'person-manage-item';
+      const tone = getPersonAvatarTone(p.name);
+      const initials = getPersonInitials(p.name);
+      const heldCount = getHeldBundlesCount(p.name);
+      const isSelf = Boolean(currentUser && p.name === currentUser.name);
+
+      item.innerHTML = `
+        <span class="person-avatar" style="background: ${tone.bg}; border-color: ${tone.border}; color: ${tone.color};">${escapeHtml(initials)}</span>
+        <div class="person-manage-header">
+          <span class="person-manage-name">${escapeHtml(p.name)}</span>
+          <div class="person-manage-badges">
+            <span class="person-manage-role ${p.isAdmin ? 'person-manage-role--admin' : 'person-manage-role--user'}">${p.isAdmin ? 'ADMIN' : 'USER'}</span>
+            ${heldCount > 0 ? `<span class="person-manage-keys-badge" title="Связок на руках">${heldCount} связ.</span>` : ''}
+          </div>
+        </div>
+        <div class="person-manage-details">
+          <span class="person-manage-phone">${p.phone ? escapeHtml(p.phone) : '—'}</span>
+        </div>
+        ${isCurrentUserAdmin ? `
+        <div class="person-manage-actions">
+          <button type="button" class="btn-edit" data-id="${p.id}" title="Редактировать">${svgEdit}</button>
+          <button type="button" class="btn-change-password" data-id="${p.id}" title="Сменить пароль">${svgKey}</button>
+          <button type="button" class="btn-delete" data-id="${p.id}" ${isSelf ? 'disabled title="Нельзя удалить свой аккаунт"' : 'title="Удалить"'}>${svgTrash}</button>
+        </div>
+        ` : ''}
+      `;
+      peopleManageList.appendChild(item);
+    });
+
+    peopleManageList.querySelectorAll('.btn-edit').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!isAdmin()) return;
-        const id = parseInt(btn.dataset.id);
-        if (confirm('Удалить сотрудника ' + btn.closest('.person-manage-item').querySelector('.person-manage-name').textContent + '?')) {
-          deletePerson(id);
-        }
-      });
-    });
-    // Replace delete buttons so the native confirm dialog is not used
-    peopleManageList.querySelectorAll('.btn-delete').forEach(btn => {
-      const replacement = btn.cloneNode(true);
-      btn.replaceWith(replacement);
-      replacement.addEventListener('click', () => {
-        if (!isAdmin()) return;
-        const id = parseInt(replacement.dataset.id);
-        const person = people.find(p => p.id === id);
-        if (!person) return;
-        openPersonDeleteModal(person);
+        const person = people.find((p) => p.id === parseInt(btn.dataset.id, 10));
+        if (person) openEditPersonModal(person);
       });
     });
 
-    // Admin checkbox handler
-    peopleManageList.querySelectorAll('.admin-checkbox input').forEach(checkbox => {
-      checkbox.addEventListener('change', () => {
+    peopleManageList.querySelectorAll('.btn-change-password').forEach((btn) => {
+      btn.addEventListener('click', () => {
         if (!isAdmin()) return;
-        const id = parseInt(checkbox.dataset.id);
-        const person = people.find(p => p.id === id);
-        if (person) {
-          updatePerson(id, person.name, person.phone, checkbox.checked);
-        }
+        const person = people.find((p) => p.id === parseInt(btn.dataset.id, 10));
+        if (person) openPasswordModal(person);
+      });
+    });
+
+    peopleManageList.querySelectorAll('.btn-delete').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!isAdmin() || btn.disabled) return;
+        const person = people.find((p) => p.id === parseInt(btn.dataset.id, 10));
+        if (person) openPersonDeleteModal(person);
       });
     });
   }
@@ -3078,76 +3337,226 @@ saveZoneAccessData();
       return a.tkdRange.localeCompare(b.tkdRange, 'uk', { numeric: true });
     });
 
-    const filteredBundles = bundleSearchQuery
+    const searchMatchedBundles = bundleSearchQuery
       ? sortedBundles.filter((b) => bundleMatchesSearch(b, bundleSearchQuery))
       : sortedBundles;
 
-    if (!filteredBundles.length) {
-      const empty = document.createElement('div');
-      empty.className = 'bundle-empty';
-      empty.textContent = zoneId ? 'В этой зоне нет связок.' : 'Нет связок для показа.';
-      bundleList.appendChild(empty);
-      return;
+    // Update live counts on filter chips (both main & catalog modal)
+    let takenCount = 0;
+    let commentedCount = 0;
+    searchMatchedBundles.forEach((b) => {
+      const st = state[b.bundleId];
+      if (st && st.personName) takenCount++;
+      if (st && st.comment) commentedCount++;
+    });
+    const counts = {
+      all: searchMatchedBundles.length,
+      free: searchMatchedBundles.length - takenCount,
+      taken: takenCount,
+      commented: commentedCount,
+    };
+    ['bundle-filter-chips', 'bundle-modal-filter-chips'].forEach((id) => {
+      const chipsEl = document.getElementById(id);
+      if (!chipsEl) return;
+      Object.entries(counts).forEach(([key, val]) => {
+        const badge = chipsEl.querySelector(`[data-count="${key}"]`);
+        if (badge) badge.textContent = val;
+      });
+    });
+
+    const filteredBundles = searchMatchedBundles.filter((b) => {
+      const st = state[b.bundleId];
+      const isTaken = Boolean(st && st.personName);
+      if (bundleFilterMode === 'free') return !isTaken;
+      if (bundleFilterMode === 'taken') return isTaken;
+      if (bundleFilterMode === 'commented') return Boolean(st && st.comment);
+      return true;
+    });
+
+    const renderListInto = (targetEl, { fromModal = false } = {}) => {
+      if (!targetEl) return;
+      targetEl.innerHTML = '';
+
+      if (!filteredBundles.length) {
+        const empty = document.createElement('div');
+        empty.className = 'bundle-empty';
+        empty.textContent = bundleFilterMode === 'commented'
+          ? 'Нет связок с комментариями.'
+          : (bundleFilterMode === 'taken'
+              ? 'Нет занятых связок.'
+              : (zoneId ? 'В этой зоне нет связок.' : 'Нет связок для показа.'));
+        targetEl.appendChild(empty);
+        return;
+      }
+
+      filteredBundles.forEach((b) => {
+        const taken = Boolean(state[b.bundleId]?.personName);
+        const bundleState = state[b.bundleId];
+        const label = document.createElement('label');
+        label.className = 'bundle-item';
+        if (selectedBundleIds.has(b.bundleId)) label.classList.add('bundle-item--selected');
+        if (taken) label.classList.add('bundle-item--taken');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = b.bundleId;
+        checkbox.checked = selectedBundleIds.has(b.bundleId);
+        if (taken) checkbox.disabled = true;
+
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) {
+            selectedBundleIds.add(b.bundleId);
+            label.classList.add('bundle-item--selected');
+          } else {
+            selectedBundleIds.delete(b.bundleId);
+            label.classList.remove('bundle-item--selected');
+          }
+          // Keep checkbox state synced between main list and catalog modal
+          const otherContainer = fromModal ? bundleList : document.getElementById('bundle-modal-list');
+          if (otherContainer) {
+            const otherCb = otherContainer.querySelector(`input[type="checkbox"][value="${CSS.escape(b.bundleId)}"]`);
+            if (otherCb) {
+              otherCb.checked = checkbox.checked;
+              const otherLabel = otherCb.closest('.bundle-item');
+              if (otherLabel) otherLabel.classList.toggle('bundle-item--selected', checkbox.checked);
+            }
+          }
+          updateSelectedBundlesDisplay();
+        });
+
+        const isBundleOverdue = Boolean(taken && bundleState && bundleState.takenAt && isOverdue(bundleState.takenAt));
+        const dot = document.createElement('span');
+        dot.className = 'bundle-status-dot ' + (isBundleOverdue ? 'bundle-status-dot--overdue' : (taken ? 'bundle-status-dot--taken' : 'bundle-status-dot--free'));
+
+        const text = document.createElement('span');
+        text.className = 'bundle-item__title';
+        if (zoneId) {
+          text.innerHTML = `<span class="bundle-item__zone">ТКД</span> <span class="bundle-item__tkd">${escapeHtml(b.tkdRange)}</span>`;
+        } else {
+          text.innerHTML = `<span class="bundle-item__zone">${escapeHtml(b.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(b.tkdRange)}</span>`;
+        }
+
+        label.appendChild(checkbox);
+        label.appendChild(dot);
+        label.appendChild(text);
+
+        const meta = document.createElement('span');
+        meta.className = 'bundle-item__meta';
+
+        if (bundleState && bundleState.comment) {
+          const commentSpan = document.createElement('span');
+          commentSpan.className = 'bundle-comment';
+          commentSpan.textContent = bundleState.comment;
+          meta.appendChild(commentSpan);
+        }
+
+        const statusBadge = document.createElement('span');
+        if (taken && bundleState && bundleState.personName) {
+          statusBadge.className = 'bundle-item__status bundle-item__status--taken';
+          statusBadge.textContent = bundleState.personName;
+        } else {
+          statusBadge.className = 'bundle-item__status bundle-item__status--free';
+          statusBadge.textContent = 'Свободна';
+        }
+        meta.appendChild(statusBadge);
+        label.appendChild(meta);
+
+        // Clicking a taken bundle opens its holder's card directly
+        if (taken && bundleState && bundleState.personName) {
+          label.title = `Открыть ключи: ${bundleState.personName}`;
+          label.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (fromModal) {
+              closeBundleCatalogModal();
+            }
+            selectedPerson = bundleState.personName;
+            renderPeople();
+            renderViewPanel();
+            if (viewPanel) {
+              viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          });
+        }
+
+        targetEl.appendChild(label);
+      });
+    };
+
+    renderListInto(bundleList, { fromModal: false });
+
+    const bundleModalEl = document.getElementById('bundle-catalog-modal');
+    if (bundleModalEl && bundleModalEl.style.display !== 'none') {
+      renderListInto(document.getElementById('bundle-modal-list'), { fromModal: true });
     }
 
-    filteredBundles.forEach((b) => {
-      const taken = Boolean(state[b.bundleId]?.personName);
-      const bundleState = state[b.bundleId];
-      const label = document.createElement('label');
-      label.className = 'bundle-item';
-      if (selectedBundleIds.has(b.bundleId)) label.classList.add('bundle-item--selected');
-      if (taken) label.classList.add('bundle-item--taken');
+    // Smart max-height: fit exactly 5 items + padding on any screen/font size
+    syncBundleListMaxHeight();
+    updateBundleCatalogFooter();
+  }
 
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.value = b.bundleId;
-      checkbox.checked = selectedBundleIds.has(b.bundleId);
-      // Отключаем checkbox для взятых связок
-      if (taken) checkbox.disabled = true;
-
-      checkbox.addEventListener('change', () => {
-        if (checkbox.checked) {
-          selectedBundleIds.add(b.bundleId);
-          label.classList.add('bundle-item--selected');
-        } else {
-          selectedBundleIds.delete(b.bundleId);
-          label.classList.remove('bundle-item--selected');
-        }
-        updateSelectedBundlesDisplay();
-      });
-
-      let textContent = zoneId ? `ТКД ${b.tkdRange}` : `${b.zoneName} — ТКД ${b.tkdRange}`;
-      // Показываем кто взял связку
-      if (taken && bundleState && bundleState.personName) {
-        textContent += ` (у ${bundleState.personName})`;
+  function syncBundleListMaxHeight() {
+    if (!bundleList) return;
+    requestAnimationFrame(() => {
+      const items = bundleList.querySelectorAll('.bundle-item');
+      if (items.length > 5) {
+        const listStyle = getComputedStyle(bundleList);
+        const padBottom = parseFloat(listStyle.paddingBottom) || 0;
+        const borderTop = parseFloat(listStyle.borderTopWidth) || 0;
+        const borderBottom = parseFloat(listStyle.borderBottomWidth) || 0;
+        const fifth = items[4];
+        const exactHeight = fifth.offsetTop + fifth.offsetHeight + padBottom + borderTop + borderBottom;
+        bundleList.style.maxHeight = Math.ceil(exactHeight) + 'px';
+      } else {
+        bundleList.style.maxHeight = 'none';
       }
-
-      const text = document.createElement('span');
-      text.textContent = textContent;
-
-      label.appendChild(checkbox);
-      label.appendChild(text);
-
-      // Show comment if exists (even for returned keys)
-      if (bundleState && bundleState.comment) {
-        const commentSpan = document.createElement('span');
-        commentSpan.className = 'bundle-comment';
-        commentSpan.textContent = bundleState.comment;
-        label.appendChild(commentSpan);
-      }
-
-      bundleList.appendChild(label);
     });
+  }
+
+  let bundleListResizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (bundleListResizeTimer) clearTimeout(bundleListResizeTimer);
+    bundleListResizeTimer = setTimeout(syncBundleListMaxHeight, 120);
+  });
+
+  function getPersonInitials(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return String(name || '?').trim().slice(0, 2).toUpperCase();
+  }
+
+  function getPersonAvatarTone(name) {
+    const tones = [
+      { bg: 'rgba(14, 165, 233, 0.22)', border: 'rgba(56, 189, 248, 0.45)', color: '#7dd3fc' },
+      { bg: 'rgba(16, 185, 129, 0.22)', border: 'rgba(52, 211, 153, 0.45)', color: '#6ee7b7' },
+      { bg: 'rgba(139, 92, 246, 0.22)', border: 'rgba(167, 139, 250, 0.45)', color: '#c4b5fd' },
+      { bg: 'rgba(245, 158, 11, 0.22)', border: 'rgba(251, 191, 36, 0.45)', color: '#fcd34d' },
+      { bg: 'rgba(236, 72, 153, 0.22)', border: 'rgba(244, 114, 182, 0.45)', color: '#f9a8d4' },
+      { bg: 'rgba(20, 184, 166, 0.22)', border: 'rgba(45, 212, 191, 0.45)', color: '#5eead4' },
+    ];
+    let hash = 0;
+    const str = String(name || '');
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    return tones[Math.abs(hash) % tones.length];
   }
 
   function renderPeople() {
     updateAdminMode();
     let people = getPeopleWithKeys();
-    
-    // Обычные пользователи теперь видят всех, кто взял ключи
-    // if (!isAdmin() && currentUser) {
-    //   people = people.filter(name => name === currentUser.name);
-    // }
+
+    // Put current logged-in user first for quick 1-tap access
+    if (currentUser && currentUser.name) {
+      const myName = currentUser.name;
+      people.sort((a, b) => {
+        if (a === myName && b !== myName) return -1;
+        if (b === myName && a !== myName) return 1;
+        return 0;
+      });
+    }
     
     peopleList.innerHTML = '';
     
@@ -3157,17 +3566,30 @@ saveZoneAccessData();
     }
     
     people.forEach((name) => {
-      const count = Object.values(state).filter((v) => v && v.personName === name).length;
+      const personEntries = Object.values(state).filter((v) => v && v.personName === name);
+      const count = personEntries.length;
+      const hasOverdue = personEntries.some((v) => v.takenAt && isOverdue(v.takenAt));
+      const initials = getPersonInitials(name);
+      const tone = getPersonAvatarTone(name);
+
       const personDiv = document.createElement('div');
       personDiv.className = 'person-item';
       const chip = document.createElement('span');
-      chip.className = 'person-chip' + (selectedPerson === name ? ' active' : '');
-      chip.innerHTML = `<span class="person-chip-icon"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="22" fill="#DBEAFE"/><ellipse cx="24" cy="43" rx="12" ry="10" fill="#374151"/><circle cx="24" cy="17" r="10" fill="#FDE68A"/><path d="M15 11c0-4 4-7 9-7s9 3 9 7-4 7-9 7-9-3-9-7z" fill="#A16207"/></svg></span><span class="person-chip-name">${escapeHtml(name)}</span><span class="person-chip-count">${count}</span>`;
+      chip.className = 'person-chip' + (selectedPerson === name ? ' active' : '') + (hasOverdue ? ' person-chip--overdue' : '');
+      chip.innerHTML =
+        `<span class="person-avatar" style="background:${tone.bg};border-color:${tone.border};color:${tone.color};">${escapeHtml(initials)}</span>` +
+        `<span class="person-chip-name">${escapeHtml(name)}</span>` +
+        (hasOverdue ? '<span class="person-overdue-dot" title="Есть просроченные ключи (> 2 дней)"></span>' : '') +
+        `<span class="person-chip-count">${count}</span>`;
       chip.addEventListener('click', () => {
-        selectedPerson = selectedPerson === name ? null : name;
+        const isOpening = selectedPerson !== name;
+        selectedPerson = isOpening ? name : null;
         renderPeople();
         if (selectedPerson) {
+          viewPanel.classList.remove('view-panel--animate');
           renderViewPanel();
+          void viewPanel.offsetWidth;
+          viewPanel.classList.add('view-panel--animate');
         } else {
           viewPanel.style.display = 'none';
         }
@@ -3201,36 +3623,58 @@ saveZoneAccessData();
     viewPanel.style.display = '';
     viewPersonName.textContent = `Ключи у: ${selectedPerson}`;
 
-    // Get person's phone and set link
+    // Get person's phone and set link (clicking a phone number always dials via tel:)
     const person = people.find(p => p.name === selectedPerson);
+    const viewPersonPhoneEdit = document.getElementById('view-person-phone-edit');
+    viewPersonPhone.onclick = null;
+    if (viewPersonPhoneEdit) {
+      viewPersonPhoneEdit.onclick = null;
+      viewPersonPhoneEdit.style.display = 'none';
+    }
+
+    const openPhoneEditor = async () => {
+      if (!person) return;
+      const newPhone = await showCustomPrompt({
+        title: 'Номер телефона',
+        subtitle: person.name,
+        label: 'Телефон:',
+        value: person.phone || '',
+        placeholder: '+380XXXXXXXXX',
+      });
+      if (newPhone !== null) {
+        updatePerson(person.id, person.name, newPhone.trim(), person.isAdmin);
+      }
+    };
+
     if (person) {
       if (person.phone) {
+        const telHref = String(person.phone).replace(/[^\d+]/g, '');
         viewPersonPhone.textContent = person.phone;
-        viewPersonPhone.href = `tel:${person.phone}`;
+        viewPersonPhone.href = `tel:${telHref || person.phone}`;
         viewPersonPhone.style.display = '';
-        viewPersonPhone.title = 'Нажмите для звонка';
-      } else {
+        viewPersonPhone.title = 'Нажми для звонка';
+        if (isAdmin() && viewPersonPhoneEdit) {
+          viewPersonPhoneEdit.style.display = 'inline-flex';
+          viewPersonPhoneEdit.onclick = (e) => {
+            e.preventDefault();
+            openPhoneEditor();
+          };
+        }
+      } else if (isAdmin()) {
         viewPersonPhone.textContent = '+ Добавить телефон';
         viewPersonPhone.href = '#';
         viewPersonPhone.style.display = '';
-        viewPersonPhone.title = 'Нажмите для добавления телефона';
+        viewPersonPhone.title = 'Нажми для добавления телефона';
+        viewPersonPhone.onclick = (e) => {
+          e.preventDefault();
+          openPhoneEditor();
+        };
+      } else {
+        viewPersonPhone.style.display = 'none';
       }
     } else {
       viewPersonPhone.style.display = 'none';
     }
-
-    // Add click handler for phone to edit/add (ADMIN only)
-    if (isAdmin()) {
-      viewPersonPhone.onclick = (e) => {
-        e.preventDefault();
-        if (!person) return;
-        const newPhone = prompt('Введите номер телефона:', person.phone || '');
-        if (newPhone !== null) {
-          updatePerson(person.id, person.name, newPhone.trim(), person.isAdmin);
-        }
-      };
-    }
-    // Note: Non-admin users can still see and click the phone link to make a call
 
     // Get person's bundles
     const personBundles = Object.entries(state)
@@ -3344,7 +3788,7 @@ saveZoneAccessData();
     returnBtn.addEventListener('click', async () => {
       const bundleIds = Array.from(selectedReturnBundleIds);
       if (!bundleIds.length) {
-        alert('Выберите связки для возврата');
+        showCustomAlert('Выбери связки для возврата');
         return;
       }
       await returnKeys(bundleIds);
@@ -3379,24 +3823,43 @@ saveZoneAccessData();
         if (selectEl) selectEl.appendChild(option);
       });
       
+      const transferFromEl = document.getElementById('transfer-modal-from');
+      if (transferFromEl) {
+        transferFromEl.textContent = selectedPerson ? `От: ${selectedPerson}` : '';
+      }
+
+      const syncTransferControls = () => {
+        const listEl = document.getElementById('transfer-bundles-list');
+        const toggleBtn = document.getElementById('transfer-toggle-all');
+        const confirmBtn = document.getElementById('transfer-confirm-btn');
+        if (!listEl) return;
+        const allCbs = Array.from(listEl.querySelectorAll('input[type="checkbox"]'));
+        const checkedCount = allCbs.filter((cb) => cb.checked).length;
+        if (toggleBtn) {
+          toggleBtn.style.display = allCbs.length > 1 ? '' : 'none';
+          toggleBtn.textContent = checkedCount === allCbs.length ? 'Снять все' : 'Выбрать все';
+        }
+        if (confirmBtn) {
+          confirmBtn.disabled = checkedCount === 0;
+        }
+      };
+
       const bundlesListEl = document.getElementById('transfer-bundles-list');
       if (bundlesListEl) {
         bundlesListEl.innerHTML = '';
         // Показываем ВСЕ связки сотрудника
         personBundles.forEach(b => {
-          const item = document.createElement('div');
-          item.className = 'view-bundle-item';
-          item.style.background = 'none';
-          item.style.border = 'none';
-          item.style.padding = '0.25rem 0';
-          
+          const item = document.createElement('label');
+          const isInitiallyChecked = bundleIds.includes(b.bundleId);
+          item.className = 'transfer-bundle-row' + (isInitiallyChecked ? ' is-checked' : '');
+
           const checkbox = document.createElement('input');
           checkbox.type = 'checkbox';
           checkbox.value = b.bundleId;
-          // Отмечаем только те, которые были выбраны в главном окне
-          checkbox.checked = bundleIds.includes(b.bundleId);
-          
+          checkbox.checked = isInitiallyChecked;
+
           checkbox.addEventListener('change', () => {
+            item.classList.toggle('is-checked', checkbox.checked);
             if (checkbox.checked) {
               if (!window.currentTransferBundleIds.includes(b.bundleId)) {
                 window.currentTransferBundleIds.push(b.bundleId);
@@ -3404,23 +3867,37 @@ saveZoneAccessData();
             } else {
               window.currentTransferBundleIds = window.currentTransferBundleIds.filter(id => id !== b.bundleId);
             }
+            syncTransferControls();
           });
-          
+
           const label = document.createElement('span');
           label.className = 'view-bundle-label';
-          label.textContent = `${b.zoneName} — ТКД ${b.tkdRange}`;
-          label.style.cursor = 'pointer';
-          label.addEventListener('click', () => {
-            checkbox.checked = !checkbox.checked;
-            checkbox.dispatchEvent(new Event('change'));
-          });
-          
+          label.innerHTML = `<span class="bundle-item__zone">${escapeHtml(b.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(b.tkdRange)}</span>`;
+
           item.appendChild(checkbox);
           item.appendChild(label);
           bundlesListEl.appendChild(item);
         });
       }
-      
+
+      const transferToggleAllBtn = document.getElementById('transfer-toggle-all');
+      if (transferToggleAllBtn) {
+        transferToggleAllBtn.onclick = () => {
+          const listEl = document.getElementById('transfer-bundles-list');
+          if (!listEl) return;
+          const allCbs = Array.from(listEl.querySelectorAll('input[type="checkbox"]'));
+          const shouldCheck = allCbs.some((cb) => !cb.checked);
+          allCbs.forEach((cb) => {
+            cb.checked = shouldCheck;
+            const row = cb.closest('.transfer-bundle-row');
+            if (row) row.classList.toggle('is-checked', shouldCheck);
+          });
+          window.currentTransferBundleIds = shouldCheck ? allCbs.map((cb) => cb.value) : [];
+          syncTransferControls();
+        };
+      }
+      syncTransferControls();
+
       const transferModalEl = document.getElementById('transfer-modal');
       if (transferModalEl) transferModalEl.style.display = 'flex';
     });
@@ -3434,7 +3911,7 @@ saveZoneAccessData();
         showCustomAlert('У этого человека нет ключей');
         return;
       }
-      if (await showCustomConfirm(`Вы уверены, что хотите вернуть все ${bundleIds.length} связок?`)) {
+      if (await showCustomConfirm(`Ты уверен, что хочешь вернуть все ${bundleIds.length} связок?`)) {
         await returnKeys(bundleIds);
         selectedPerson = null;
         renderPeople();
@@ -4091,7 +4568,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         });
         
         if (!isAdmin()) {
-          alert('Только администратор может добавлять сотрудников');
+          showCustomAlert('Только администратор может добавлять сотрудников');
           return;
         }
         const name = newPersonName.value.trim();
@@ -4106,7 +4583,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         console.log('Form data:', { name, phone, password, isAdminValue });
         
         if (!name) {
-          alert('Введите ФИО сотрудника');
+          showCustomAlert('Введи ФИО сотрудника');
           return;
         }
         
@@ -4125,21 +4602,26 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         }
 
         if (!password || password.length < 4) {
-          alert('Введите пароль (минимум 4 символа)');
+          showCustomAlert('Введи пароль (минимум 4 символа)');
           return;
         }
         
         try {
           console.log('Attempting to add person:', { name, phone, isAdminValue, password });
           await addPerson(name, phone, isAdminValue, password);
-          // Clear form fields
+          // Clear form fields & collapse add form
           newPersonName.value = '';
           if (newPersonPhone) newPersonPhone.value = '';
           if (newPersonPassword) newPersonPassword.value = '';
           if (newPersonRole) newPersonRole.value = 'USER';
+          syncRoleSegmented('new-person-role-segmented', 'USER');
+          const addFormEl = document.getElementById('add-person-form');
+          const toggleAddBtn = document.getElementById('btn-toggle-add-person');
+          if (addFormEl) addFormEl.style.display = 'none';
+          if (toggleAddBtn) toggleAddBtn.classList.remove('active');
         } catch (error) {
           console.error('Error adding person:', error);
-          alert('Ошибка при добавлении сотрудника: ' + error.message);
+          showCustomAlert('Ошибка при добавлении сотрудника: ' + error.message);
         }
       });
       newPersonName.addEventListener('keydown', (e) => {
@@ -4220,11 +4702,11 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       const name = loginName.value;
       const password = loginPassword.value;
       if (!name || !name.trim()) {
-        alert('Введите имя пользователя');
+        showCustomAlert('Введи имя пользователя');
         return;
       }
       if (!password) {
-        alert('Введите пароль');
+        showCustomAlert('Введи пароль');
         return;
       }
       const success = await login(name.trim(), password);
@@ -4321,7 +4803,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     transferConfirmBtnEl.addEventListener('click', async () => {
       const targetName = transferPersonSelectEl.value;
       if (!targetName) {
-        showCustomAlert('Выберите сотрудника');
+        showCustomAlert('Выбери сотрудника');
         return;
       }
       const bundlesListEl = document.getElementById('transfer-bundles-list');
@@ -4329,7 +4811,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         ? Array.from(bundlesListEl.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value)
         : (window.currentTransferBundleIds || []);
       if (!bundleIds.length) {
-        showCustomAlert('Выберите хотя бы одну связку для передачи');
+        showCustomAlert('Выбери хотя бы одну связку для передачи');
         return;
       }
 
@@ -4394,6 +4876,169 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     });
   }
 
+  var bundleFilterMode = 'all';
+
+  function syncFilterChipActiveState() {
+    ['bundle-filter-chips', 'bundle-modal-filter-chips'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.querySelectorAll('.filter-chip[data-filter]').forEach((c) => {
+        c.classList.toggle('active', (c.dataset.filter || 'all') === bundleFilterMode);
+      });
+    });
+  }
+
+  ['bundle-filter-chips', 'bundle-modal-filter-chips'].forEach((id) => {
+    const chipsEl = document.getElementById(id);
+    if (!chipsEl) return;
+    chipsEl.querySelectorAll('.filter-chip[data-filter]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        bundleFilterMode = chip.dataset.filter || 'all';
+        syncFilterChipActiveState();
+        renderBundleSelect();
+      });
+    });
+  });
+
+  const bundleCatalogModal = document.getElementById('bundle-catalog-modal');
+  const bundleModalSearch = document.getElementById('bundle-modal-search');
+  const closeBundleCatalogBtn = document.getElementById('close-bundle-catalog');
+  const bundleModalCloseBtn = document.getElementById('bundle-modal-close-btn');
+  const bundleModalTakeBtn = document.getElementById('bundle-modal-take');
+  const bundleModalResetBtn = document.getElementById('bundle-modal-reset');
+  const expandBundleListBtn = document.getElementById('btn-expand-bundle-list');
+
+  function openBundleCatalogModal() {
+    if (!bundleCatalogModal) return;
+    if (bundleModalSearch) {
+      bundleModalSearch.value = bundleSearchQuery || '';
+      bundleModalSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    syncFilterChipActiveState();
+    bundleCatalogModal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    renderBundleSelect();
+    updateBundleCatalogFooter();
+  }
+
+  function closeBundleCatalogModal() {
+    if (!bundleCatalogModal) return;
+    bundleCatalogModal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+
+  if (expandBundleListBtn) {
+    expandBundleListBtn.addEventListener('click', openBundleCatalogModal);
+  }
+  if (closeBundleCatalogBtn) {
+    closeBundleCatalogBtn.addEventListener('click', closeBundleCatalogModal);
+  }
+  if (bundleModalCloseBtn) {
+    bundleModalCloseBtn.addEventListener('click', closeBundleCatalogModal);
+  }
+  if (bundleCatalogModal) {
+    bundleCatalogModal.addEventListener('click', (e) => {
+      if (e.target === bundleCatalogModal) closeBundleCatalogModal();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && bundleCatalogModal && bundleCatalogModal.style.display !== 'none') {
+      closeBundleCatalogModal();
+    }
+  });
+  if (bundleModalSearch) {
+    bundleModalSearch.addEventListener('input', () => {
+      const val = bundleModalSearch.value;
+      if (bundleSearch && bundleSearch.value !== val) {
+        bundleSearch.value = val;
+        bundleSearch.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        bundleSearchQuery = val.trim();
+        renderBundleSelect();
+      }
+    });
+    attachClearButton(bundleModalSearch, () => {
+      bundleSearchQuery = '';
+      if (bundleSearch) {
+        bundleSearch.value = '';
+        bundleSearch.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      renderBundleSelect();
+    });
+  }
+  if (bundleModalResetBtn) {
+    bundleModalResetBtn.addEventListener('click', () => {
+      selectedBundleIds.clear();
+      renderBundleSelect();
+      updateSelectedBundlesDisplay();
+    });
+  }
+  if (bundleModalTakeBtn) {
+    bundleModalTakeBtn.addEventListener('click', () => {
+      if (!selectedBundleIds.size) return;
+      closeBundleCatalogModal();
+      if (btnTake) btnTake.click();
+    });
+  }
+
+  // People management modal toolbar: search, collapsible add form, role toggle, password generator
+  const peopleManageSearchInput = document.getElementById('people-manage-search');
+  if (peopleManageSearchInput) {
+    peopleManageSearchInput.addEventListener('input', () => {
+      peopleManageSearchQuery = peopleManageSearchInput.value.trim();
+      renderPeopleManageList();
+    });
+    attachClearButton(peopleManageSearchInput, () => {
+      peopleManageSearchQuery = '';
+      renderPeopleManageList();
+    });
+  }
+
+  const btnToggleAddPerson = document.getElementById('btn-toggle-add-person');
+  const addPersonFormEl = document.getElementById('add-person-form');
+  if (btnToggleAddPerson && addPersonFormEl) {
+    btnToggleAddPerson.addEventListener('click', () => {
+      const isOpen = addPersonFormEl.style.display !== 'none';
+      addPersonFormEl.style.display = isOpen ? 'none' : '';
+      btnToggleAddPerson.classList.toggle('active', !isOpen);
+      if (!isOpen && newPersonName) {
+        newPersonName.focus();
+      }
+    });
+  }
+
+  const newPersonRoleSeg = document.getElementById('new-person-role-segmented');
+  if (newPersonRoleSeg) {
+    newPersonRoleSeg.querySelectorAll('.role-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const role = btn.dataset.role || 'USER';
+        if (newPersonRole) newPersonRole.value = role;
+        syncRoleSegmented('new-person-role-segmented', role);
+      });
+    });
+  }
+
+  const btnGenNewPassword = document.getElementById('btn-gen-new-password');
+  if (btnGenNewPassword && newPersonPassword) {
+    btnGenNewPassword.addEventListener('click', () => {
+      newPersonPassword.value = generateSimplePassword();
+      newPersonPassword.focus();
+    });
+  }
+
+  const historyActionChipsEl = document.getElementById('history-action-chips');
+  if (historyActionChipsEl) {
+    historyActionChipsEl.querySelectorAll('.filter-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        historyFilterAction = chip.dataset.action || 'all';
+        historyActionChipsEl.querySelectorAll('.filter-chip').forEach((c) => {
+          c.classList.toggle('active', c === chip);
+        });
+        renderHistory();
+      });
+    });
+  }
+
   attachClearButton(addressSearch, () => {
     addressSearchQuery = '';
     if (addressSearchResults) addressSearchResults.style.display = 'none';
@@ -4409,17 +5054,44 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
 
   loadZoneAccessData();
 
+  function openMyKeysCard() {
+    if (!currentUser || !currentUser.name) return;
+    selectedPerson = currentUser.name;
+    renderPeople();
+    renderViewPanel();
+    if (viewPanel && viewPanel.style.display !== 'none') {
+      viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
   // Try auto-login with persistent token first, then load
-  tryAutoLogin().then((autoLoggedIn) => {
+  tryAutoLogin().then(async (autoLoggedIn) => {
     if (autoLoggedIn) {
       console.log('Auto-login successful');
     }
-    load();
+    await load();
     render();
+
+    // If opened from push notification (/?mykeys=1), jump straight to user's keys
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mykeys') === '1' && currentUser && currentUser.name) {
+        openMyKeysCard();
+        params.delete('mykeys');
+        const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    } catch (e) {}
+
     // Register service worker for push notifications
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch((e) => {
         console.error('SW registration error:', e);
+      });
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'OPEN_MY_KEYS') {
+          openMyKeysCard();
+        }
       });
     }
     // Mobile fix: first tap on input inside fixed overlay often doesn't

@@ -4,11 +4,17 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ключи и доступ" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Учет ключей — Киевстар</title>
-  <link rel="stylesheet" href="styles.css?v=202612100029" />
+  <link rel="stylesheet" href="styles.css?v=202612100252" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -42,22 +48,36 @@
 
   <div id="login-screen" class="login-overlay">
     <div class="login-card card">
-        <h2 class="logo">Вход в систему</h2>
-        
-        <div class="field">
-            <label for="login-name">Имя пользователя</label>
-            <input type="text" id="login-name" placeholder="Иван Иванов" class="search-input">
+      <div class="login-brand">
+        <div class="login-brand-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><path d="M12.3 11.7L4 20"/><path d="M6.5 17.5L9 20"/><path d="M9.5 14.5L11.5 16.5"/></svg>
         </div>
-        
-        <div class="field">           
-           <label for="login-password">Пароль</label><input type="password" id="login-password" placeholder="••••" class="search-input">
+        <h2 class="login-title">Учёт ключей и база доступа</h2>
+      </div>
+
+      <div class="field">
+        <label for="login-name">Имя пользователя</label>
+        <input type="text" id="login-name" placeholder="Иван Иванов" class="search-input" autocomplete="username" />
+      </div>
+
+      <div class="field">
+        <label for="login-password">Пароль</label>
+        <div class="login-password-wrap">
+          <input type="password" id="login-password" placeholder="••••" class="search-input" autocomplete="current-password" />
+          <button type="button" class="login-eye-btn" id="btn-login-toggle-password" title="Показать пароль" aria-label="Показать пароль">
+            <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="icon-eye-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
         </div>
-        
-        <div class="login-actions">
-          <button type="button" class="btn btn-take" id="btn-login">Войти</button>
-        </div>
+      </div>
+
+      <div id="login-error" class="login-error" style="display: none;"></div>
+
+      <div class="login-actions">
+        <button type="button" class="btn btn-take" id="btn-login">Войти</button>
+      </div>
     </div>
-</div>
+  </div>
   <main class="main">
     <div class="container">
       <div id="overdue-notification" class="overdue-notification" style="display: none;">
@@ -68,18 +88,6 @@
           <span class="overdue-list" id="overdue-list"></span>
         </div>
       </div>
-       <!-- Поиск по адресам и ТКД -->
-       <section class="search-section">
-         <!-- <label for="address-search" class="search-label">Поиск по адресу или ТКД</label> -->
-         <div class="search-row">
-            <div class="search-input-wrapper">
-              <span class="search-input-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-               <input type="text" id="address-search" class="search-input address-search-input" placeholder="Поиск по номеру связки (например: 1_101-1010)" autocomplete="off" />
-            </div>
-          </div>
-         <div id="address-search-results" class="search-results" style="display: none;"></div>
-       </section>
-
       <!-- Действия: взять / вернуть связку -->
       <section class="actions-section card">
         <!-- <h2 class="section-title">Список связок ключей</h2> -->
@@ -127,6 +135,15 @@
                 <button type="button" class="btn btn-manage user-only" id="btn-user-profile-menu" title="Профиль" style="height: 37px; box-sizing: border-box; margin-top: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
               </div>
               </div>
+              <div class="bundle-filter-chips" id="bundle-filter-chips">
+                <button type="button" class="filter-chip active" data-filter="all">Все <span class="filter-chip__count" data-count="all"></span></button>
+                <button type="button" class="filter-chip" data-filter="free">Свободные <span class="filter-chip__count" data-count="free"></span></button>
+                <button type="button" class="filter-chip" data-filter="taken">Занятые <span class="filter-chip__count" data-count="taken"></span></button>
+                <button type="button" class="filter-chip" data-filter="commented">С комментарием <span class="filter-chip__count" data-count="commented"></span></button>
+                <button type="button" class="filter-chip filter-chip--expand" id="btn-expand-bundle-list" title="Открыть полный список" aria-label="Открыть полный список">
+                  <svg class="icon-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                </button>
+              </div>
               <div id="bundle-list" class="bundle-list" role="listbox" aria-multiselectable="true"></div>
 
             </div>
@@ -143,14 +160,18 @@
       <!-- Блок с людьми, у которых есть ключи -->
       <section class="people-section card" id="people-section">
         <h2 class="section-title">У кого сейчас ключи</h2>
-        <p class="hint">Нажмите на имя, чтобы посмотреть ключи этого человека.</p>
         <div class="people-list" id="people-list"></div>
         
         <!-- Панель просмотра ключей -->
         <div class="view-panel card" id="view-panel" style="display: none;">
           <div class="card-header">
             <h3 id="view-person-name"></h3>
-            <a id="view-person-phone" class="person-phone-link" href="#"></a>
+            <div class="person-phone-wrap">
+              <a id="view-person-phone" class="person-phone-link" href="#"></a>
+              <button type="button" id="view-person-phone-edit" class="person-phone-edit-btn admin-only" title="Изменить телефон" aria-label="Изменить телефон" style="display: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </button>
+            </div>
           </div>
           <div class="card-body">
             <div id="view-keys-info" class="view-keys-info"></div>
@@ -160,6 +181,37 @@
         </div>
         
       </section>
+
+      <!-- Модальное окно каталога связок -->
+      <div class="modal-overlay history-modal-overlay bundle-modal-overlay" id="bundle-catalog-modal" style="display: none;">
+        <div class="modal history-modal bundle-catalog-modal">
+          <div class="modal-header">
+            <h2 class="section-title" style="margin: 0;">Список связок</h2>
+            <button type="button" class="modal-close" id="close-bundle-catalog" aria-label="Закрыть">&times;</button>
+          </div>
+          <div class="modal-body history-modal-body bundle-catalog-body">
+            <div class="bundle-modal-search-wrap">
+              <input type="text" id="bundle-modal-search" class="search-input" placeholder="Например: 1_1 или 1_11" autocomplete="off" />
+            </div>
+            <div class="bundle-filter-chips" id="bundle-modal-filter-chips">
+              <button type="button" class="filter-chip active" data-filter="all">Все <span class="filter-chip__count" data-count="all"></span></button>
+              <button type="button" class="filter-chip" data-filter="free">Свободные <span class="filter-chip__count" data-count="free"></span></button>
+              <button type="button" class="filter-chip" data-filter="taken">Занятые <span class="filter-chip__count" data-count="taken"></span></button>
+              <button type="button" class="filter-chip" data-filter="commented">С комментарием <span class="filter-chip__count" data-count="commented"></span></button>
+            </div>
+            <div id="bundle-modal-list" class="bundle-list bundle-modal-list" role="listbox" aria-multiselectable="true"></div>
+          </div>
+          <div class="bundle-catalog-footer">
+            <div class="bundle-catalog-selected-wrap">
+              <span class="bundle-catalog-selected" id="bundle-catalog-selected">Выбери связки</span>
+              <button type="button" class="bundle-catalog-reset-btn" id="bundle-modal-reset" style="display: none;">Сбросить</button>
+            </div>
+            <div class="bundle-catalog-footer-actions">
+              <button type="button" class="btn btn-take" id="bundle-modal-take">Взять</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- Модальное окно истории -->
       <div class="modal-overlay history-modal-overlay" id="history-section" style="display: none;">
@@ -174,6 +226,12 @@
               <select id="history-person-filter" class="history-person-select">
                 <option value="">Все сотрудники</option>
               </select>
+            </div>
+            <div class="history-action-chips" id="history-action-chips">
+              <button type="button" class="filter-chip active" data-action="all">Все</button>
+              <button type="button" class="filter-chip" data-action="take">Взял</button>
+              <button type="button" class="filter-chip" data-action="return">Вернул</button>
+              <button type="button" class="filter-chip" data-action="transfer">Передал</button>
             </div>
             <div class="history-list" id="history-list"></div>
           </div>
@@ -332,8 +390,18 @@
       </div>
     </div>
     <div class="modal-body">
-      <div class="add-person-form admin-only">
-        <h4 class="form-subtitle">Добавить нового сотрудника</h4>
+      <div class="people-manage-toolbar">
+        <div class="people-manage-search-wrap">
+          <input type="text" id="people-manage-search" class="search-input" placeholder="Поиск по имени или телефону..." autocomplete="off" />
+        </div>
+        <button type="button" class="btn btn-toggle-add-person admin-only" id="btn-toggle-add-person">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Добавить</span>
+        </button>
+      </div>
+
+      <div class="add-person-form admin-only" id="add-person-form" style="display: none;">
+        <h4 class="form-subtitle">Новый сотрудник</h4>
         
         <div class="form-grid">
           <div class="field">
@@ -346,24 +414,36 @@
           </div>
           <div class="field">
             <label for="new-person-password">Пароль</label>
-            <input type="password" id="new-person-password" placeholder="Мин. 4 символа" />
+            <div class="input-with-action">
+              <input type="text" id="new-person-password" placeholder="Мин. 4 символа" autocomplete="off" />
+              <button type="button" class="btn-input-icon" id="btn-gen-new-password" title="Сгенерировать пароль" aria-label="Сгенерировать пароль">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+              </button>
+            </div>
           </div>
           <div class="field">
-            <label for="new-person-role">Роль</label>
-            <select id="new-person-role" class="search-input">
+            <label>Роль</label>
+            <div class="role-segmented" id="new-person-role-segmented">
+              <button type="button" class="role-seg-btn active" data-role="USER">USER</button>
+              <button type="button" class="role-seg-btn" data-role="ADMIN">ADMIN</button>
+            </div>
+            <select id="new-person-role" class="search-input" style="display: none;">
               <option value="USER">USER</option>
               <option value="ADMIN">ADMIN</option>
             </select>
           </div>
         </div>
         
-        <button type="button" class="btn btn-addEmployee" id="btn-add-person">Добавить сотрудника</button>
+        <div class="add-person-actions">
+          <button type="button" class="btn btn-addEmployee" id="btn-add-person">Добавить сотрудника</button>
+        </div>
       </div>
 
-      <hr class="divider">
-
       <div class="people-manage-section">
-        <h4 class="form-subtitle">Список сотрудников</h4>
+        <div class="people-manage-section-head">
+          <h4 class="form-subtitle" style="margin: 0;">Список сотрудников</h4>
+          <span class="people-count-badge" id="people-manage-count">0</span>
+        </div>
         <div class="people-manage-list" id="people-manage-list"></div>
       </div>
     </div>
@@ -374,7 +454,10 @@
   <div class="modal-overlay" id="password-modal" style="display: none;">
     <div class="modal">
       <div class="modal-header">
-        <h3>Смена пароля</h3>
+        <div>
+          <h3>Смена пароля</h3>
+          <div class="modal-subtitle" id="password-modal-person-name"></div>
+        </div>
         <button type="button" class="modal-close" id="close-password-modal">&times;</button>
       </div>
       <div class="modal-body">
@@ -382,13 +465,25 @@
           <label>Текущий пароль:</label>
           <div class="password-current-container">
             <div id="password-modal-current" class="password-modal-value"></div>
-            <button type="button" class="btn-show-password" id="btn-show-password" title="Показать пароль">👁️</button>
+            <button type="button" class="btn-show-password" id="btn-show-password" title="Показать пароль" aria-label="Показать пароль">
+              <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+            <button type="button" class="btn-show-password" id="btn-copy-credentials" title="Скопировать логин и пароль" aria-label="Скопировать логин и пароль">
+              <svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <svg class="icon-copied" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
           </div>
         </div>
         
         <div class="field">
           <label for="password-modal-new">Новый пароль:</label>
-          <input type="password" id="password-modal-new" placeholder="Мин. 4 символа" />
+          <div class="input-with-action">
+            <input type="text" id="password-modal-new" placeholder="Мин. 4 символа" autocomplete="off" />
+            <button type="button" class="btn-input-icon" id="btn-gen-modal-password" title="Сгенерировать пароль" aria-label="Сгенерировать пароль">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
         </div>
         
         <div class="modal-actions">
@@ -418,8 +513,12 @@
           </div>
 
           <div class="field">
-            <label for="edit-person-modal-role">Роль</label>
-            <select id="edit-person-modal-role" class="search-input">
+            <label>Роль:</label>
+            <div class="role-segmented" id="edit-person-role-segmented">
+              <button type="button" class="role-seg-btn active" data-role="USER">USER</button>
+              <button type="button" class="role-seg-btn" data-role="ADMIN">ADMIN</button>
+            </div>
+            <select id="edit-person-modal-role" class="search-input" style="display: none;">
               <option value="USER">USER</option>
               <option value="ADMIN">ADMIN</option>
             </select>
@@ -534,7 +633,7 @@
          <button type="button" class="modal-close" id="close-delete-address-modal">&times;</button>
        </div>
        <div class="modal-body">
-         <p>Вы уверены, что хотите удалить этот адрес?</p>
+         <p>Ты уверен, что хочешь удалить этот адрес?</p>
          <div class="modal-actions">
            <button type="button" class="btn" id="delete-address-cancel">Отмена</button>
            <button type="button" class="btn btn-danger" id="delete-address-confirm">Удалить</button>
@@ -577,6 +676,29 @@
     </div>
   </div>
 
+  <!-- Custom Prompt Modal -->
+  <div class="modal-overlay" id="custom-prompt-modal" style="display: none; z-index: 10000;">
+    <div class="modal modal--small">
+      <div class="modal-header">
+        <div>
+          <h3 id="custom-prompt-title">Ввод данных</h3>
+          <div class="modal-subtitle" id="custom-prompt-subtitle"></div>
+        </div>
+        <button type="button" class="modal-close" id="close-custom-prompt-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="custom-prompt-input" id="custom-prompt-label">Значение:</label>
+          <input type="text" id="custom-prompt-input" class="search-input" autocomplete="off" />
+        </div>
+        <div class="modal-actions" style="margin-top: 1.25rem; justify-content: flex-end; gap: 0.65rem;">
+          <button type="button" class="btn" id="custom-prompt-cancel-btn">Отмена</button>
+          <button type="button" class="btn btn-take" id="custom-prompt-ok-btn">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom Confirm Modal -->
   <div class="modal-overlay" id="custom-confirm-modal" style="display: none; z-index: 9999;">
     <div class="modal modal--small">
@@ -598,20 +720,25 @@
   <div class="modal-overlay" id="transfer-modal" style="display: none; z-index: 9999;">
     <div class="modal modal--small">
       <div class="modal-header">
-        <h3 id="transfer-modal-title">Передача связок</h3>
+        <div>
+          <h3 id="transfer-modal-title">Передача связок</h3>
+          <div class="modal-subtitle" id="transfer-modal-from"></div>
+        </div>
         <button type="button" class="modal-close" id="close-transfer-modal">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom: 1rem; color: var(--text-muted);">Выберите связки и сотрудника для передачи:</p>
         <div class="field">
-          <label for="transfer-person-select">Сотрудник:</label>
+          <label for="transfer-person-select">Кому передать:</label>
           <select id="transfer-person-select" style="width: 100%; padding: 0.5rem;"></select>
         </div>
         <div class="field" style="margin-top: 1rem;">
-          <label>Связки для передачи:</label>
-          <div id="transfer-bundles-list" style="margin-top: 0.5rem; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding-right: 0.5rem;"></div>
+          <div class="transfer-bundles-head">
+            <label style="margin: 0;">Связки для передачи:</label>
+            <button type="button" class="transfer-toggle-all-btn" id="transfer-toggle-all">Снять все</button>
+          </div>
+          <div id="transfer-bundles-list" class="transfer-bundles-list"></div>
         </div>
-        <div class="modal-actions" style="margin-top: 1.5rem; justify-content: flex-end;">
+        <div class="modal-actions" style="margin-top: 1.25rem; justify-content: flex-end;">
           <button type="button" class="btn btn-danger" id="transfer-cancel-btn">Отмена</button>
           <button type="button" class="btn btn-take" id="transfer-confirm-btn">Передать</button>
         </div>
@@ -619,6 +746,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=202612092357"></script>
+  <script src="app.js?v=202612100252"></script>
   </body>
 </html>

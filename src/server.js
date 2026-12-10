@@ -24,6 +24,8 @@ const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.ico': 'image/x-icon',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -260,16 +262,32 @@ async function startServer(port = DEFAULT_PORT) {
     });
   }, 30000);
 
-  // Schedule push notification check at 21:00 every day
-  const scheduleEveningReminder = () => {
+  // Schedule push notification check at 19:00 Europe/Kyiv time every day
+  // (avoids Railway's UTC clock firing reminders at midnight Kyiv time)
+  const REMINDER_HOUR_KYIV = Number(process.env.REMINDER_HOUR_KYIV) || 19;
+  const getMsUntilNextKyivHour = (targetHour) => {
     const now = new Date();
-    const target = new Date(now);
-    target.setHours(21, 0, 0, 0);
-    if (target <= now) {
-      target.setDate(target.getDate() + 1);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Kyiv',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const getPart = (type) => Number((parts.find((p) => p.type === type) || {}).value || 0);
+    const currentSeconds = getPart('hour') * 3600 + getPart('minute') * 60 + getPart('second');
+    const targetSeconds = targetHour * 3600;
+    let diffSeconds = targetSeconds - currentSeconds;
+    if (diffSeconds <= 60) {
+      diffSeconds += 24 * 3600;
     }
-    const delay = target.getTime() - now.getTime();
-    console.log(`[Push] Evening reminder scheduled at ${target.toLocaleString()}`);
+    return diffSeconds * 1000;
+  };
+
+  const scheduleEveningReminder = () => {
+    const delay = getMsUntilNextKyivHour(REMINDER_HOUR_KYIV);
+    const nextRun = new Date(Date.now() + delay);
+    console.log(`[Push] Evening reminder scheduled for ${REMINDER_HOUR_KYIV}:00 Europe/Kyiv (in ${Math.round(delay / 60000)} min, ${nextRun.toISOString()})`);
 
     setTimeout(async () => {
       try {
