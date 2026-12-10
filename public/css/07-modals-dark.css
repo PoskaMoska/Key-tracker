@@ -914,21 +914,30 @@
 
 body.admin-mode .btn-toggle-add-person {
   display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 0.95rem;
-  border-radius: 10px;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: auto !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  height: 40px !important;
+  padding: 0 0.85rem !important;
+  border-radius: 10px !important;
   border: 1px solid rgba(52, 211, 153, 0.42);
   background: rgba(16, 185, 129, 0.18);
   color: #6ee7b7;
-  font-size: 0.875rem;
+  font-size: 0.85rem !important;
   font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+  box-sizing: border-box !important;
   cursor: pointer;
   transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+
+body.admin-mode .btn-toggle-add-person svg {
+  flex-shrink: 0 !important;
+  display: block !important;
 }
 
 body.admin-mode .btn-toggle-add-person:hover,
@@ -1619,8 +1628,8 @@ body.admin-mode .btn-toggle-add-person.active {
   color: #a7f3d0 !important;
 }
 
-#custom-confirm-modal .modal-actions .btn-danger,
-#custom-prompt-modal .modal-actions .btn:not(.btn-take) {
+#custom-confirm-modal.modal-overlay .modal-actions .btn-danger,
+#custom-prompt-modal.modal-overlay .modal-actions .btn:not(.btn-take) {
   background: rgba(30, 41, 59, 0.72) !important;
   border: 1px solid rgba(148, 163, 184, 0.24) !important;
   color: #cbd5e1 !important;
@@ -1630,9 +1639,37 @@ body.admin-mode .btn-toggle-add-person.active {
   padding: 0 1.1rem !important;
 }
 
-#custom-confirm-modal .modal-actions .btn-danger:hover,
-#custom-prompt-modal .modal-actions .btn:not(.btn-take):hover {
+#custom-confirm-modal.modal-overlay .modal-actions .btn-danger:hover,
+#custom-prompt-modal.modal-overlay .modal-actions .btn:not(.btn-take):hover {
   background: rgba(51, 65, 85, 0.85) !important;
   border-color: rgba(148, 163, 184, 0.45) !important;
   color: #f8fafc !important;
+}
+
+/* Keep modal action buttons side-by-side and compact on mobile (no 100%-width stacking) */
+#custom-alert-modal .modal-actions,
+#custom-confirm-modal .modal-actions,
+#custom-prompt-modal .modal-actions,
+#confirm-delete-modal .modal-actions,
+#transfer-modal .modal-actions,
+#password-modal .modal-actions,
+#edit-person-modal .modal-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  gap: 0.6rem !important;
+}
+
+#custom-alert-modal .modal-actions .btn,
+#custom-confirm-modal .modal-actions .btn,
+#custom-prompt-modal .modal-actions .btn,
+#confirm-delete-modal .modal-actions .btn,
+#transfer-modal .modal-actions .btn,
+#password-modal .modal-actions .btn,
+#edit-person-modal .modal-actions .btn {
+  width: auto !important;
+  min-width: 84px;
+  flex: 0 0 auto !important;
 }

@@ -1,3 +1,64 @@
+function pluralBundleRu(n, one = 'связка', few = 'связки', many = 'связок') {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+window.showToast = function(message, typeOrDuration = 'success', durationMs = 2600) {
+  let type = 'success';
+  let duration = durationMs;
+  if (typeof typeOrDuration === 'number') {
+    duration = typeOrDuration;
+  } else if (typeof typeOrDuration === 'string') {
+    type = typeOrDuration;
+  }
+
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    container.setAttribute('aria-live', 'polite');
+    document.body.appendChild(container);
+  }
+
+  while (container.children.length >= 3) {
+    container.firstElementChild.remove();
+  }
+
+  const icons = {
+    success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+    error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+  };
+
+  const toast = document.createElement('div');
+  toast.className = `toast-item toast-item--${type}`;
+  const iconSpan = document.createElement('span');
+  iconSpan.className = 'toast-icon';
+  iconSpan.innerHTML = icons[type] || icons.info;
+  const textSpan = document.createElement('span');
+  textSpan.textContent = String(message || '');
+  toast.appendChild(iconSpan);
+  toast.appendChild(textSpan);
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => {
+    toast.classList.add('toast-item--visible');
+  });
+
+  const dismiss = () => {
+    toast.classList.remove('toast-item--visible');
+    setTimeout(() => {
+      if (toast.parentNode) toast.remove();
+    }, 240);
+  };
+  toast.addEventListener('click', dismiss);
+  setTimeout(dismiss, duration);
+};
+
 window.showCustomConfirm = function(message, onConfirm) {
   return new Promise((resolve) => {
     const modal = document.getElementById('custom-confirm-modal');
@@ -142,42 +203,6 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
 (function () {
   'use strict';
   const API_BASE = '';
-
-  // Вспомогательная функция для показа临时ных уведомлений
-  function showToast(message, duration = 2000) {
-    const existingToast = document.querySelector('.toast-notification');
-    if (existingToast) existingToast.remove();
-
-    const toast = document.createElement('div');
-    toast.className = 'toast-notification';
-    toast.textContent = message;
-    toast.style.cssText = `
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #333;
-      color: #fff;
-      padding: 12px 24px;
-      border-radius: 8px;
-      z-index: 10000;
-      font-size: 14px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      opacity: 0;
-      transition: opacity 0.3s ease;
-    `;
-    document.body.appendChild(toast);
-
-    // Плавное появление
-    requestAnimationFrame(() => {
-      toast.style.opacity = '1';
-    });
-
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      setTimeout(() => toast.remove(), 300);
-    }, duration);
-  }
 
   const btnLogin = document.getElementById('btn-login'); // Кнопка "Войти" в форме
   const btnLogout = document.getElementById('btn-logout'); // Кнопка "Выйти" в шапке (если добавишь)
@@ -521,6 +546,34 @@ function updateUI() {
     if (headerProfileActions) {
       headerProfileActions.style.display = 'none';
     }
+
+    // Update compact header user pill
+    const headerUserPill = document.getElementById('header-user-pill');
+    const headerUserAvatar = document.getElementById('header-user-avatar');
+    const headerUserName = document.getElementById('header-user-name');
+    if (headerUserPill) {
+      if (currentUser) {
+        const displayName = currentUser.name || currentUser.login || '';
+        const tone = typeof getPersonAvatarTone === 'function'
+          ? getPersonAvatarTone(displayName)
+          : { bg: 'rgba(14, 165, 233, 0.22)', border: 'rgba(56, 189, 248, 0.45)', color: '#7dd3fc' };
+        const initials = typeof getPersonInitials === 'function'
+          ? getPersonInitials(displayName)
+          : displayName.slice(0, 2).toUpperCase();
+        if (headerUserAvatar) {
+          headerUserAvatar.textContent = initials;
+          headerUserAvatar.style.background = tone.bg;
+          headerUserAvatar.style.borderColor = tone.border;
+          headerUserAvatar.style.color = tone.color;
+        }
+        if (headerUserName) {
+          headerUserName.textContent = displayName;
+        }
+        headerUserPill.style.display = 'inline-flex';
+      } else {
+        headerUserPill.style.display = 'none';
+      }
+    }
     
     // Если пользователь вошел - скрываем экран входа
     if (currentUser) {
@@ -649,13 +702,16 @@ function updateUI() {
         // Close zone modal when switching to keys
         if (zoneAccessModal) zoneAccessModal.style.display = 'none';
         renderOverdueNotification();
+        renderMyKeysBar();
         
-        // Update header
+        // Update legacy header text if present
         const headerMain = document.querySelector('.header-main');
-        const logo = headerMain.querySelector('.logo');
-        const tagline = headerMain.querySelector('.tagline');
-        logo.textContent = 'Учёт ключей';
-        tagline.textContent = 'Киевстар — ключи от оборудования';
+        if (headerMain) {
+          const logo = headerMain.querySelector('.logo');
+          const tagline = headerMain.querySelector('.tagline');
+          if (logo) logo.textContent = 'Учёт ключей';
+          if (tagline) tagline.textContent = 'Киевстар — ключи от оборудования';
+        }
       } else {
         if (searchSection) searchSection.style.display = 'none';
         if (actionsSection) actionsSection.style.display = 'none';
@@ -663,19 +719,35 @@ function updateUI() {
         if (historySectionEl) historySectionEl.style.display = 'none';
         if (accessSection) accessSection.style.display = 'block';
         renderOverdueNotification();
+        renderMyKeysBar();
         
-        // Update header
+        // Update legacy header text if present
         const headerMain = document.querySelector('.header-main');
-        const logo = headerMain.querySelector('.logo');
-        const tagline = headerMain.querySelector('.tagline');
-        logo.textContent = 'Доступ к зонам';
-        tagline.textContent = 'Киевстар — управление доступом';
+        if (headerMain) {
+          const logo = headerMain.querySelector('.logo');
+          const tagline = headerMain.querySelector('.tagline');
+          if (logo) logo.textContent = 'Доступ к зонам';
+          if (tagline) tagline.textContent = 'Киевстар — управление доступом';
+        }
       }
       
       // Close menu after selection
       closeActivityMenu();
     });
   });
+
+  const headerUserPillBtn = document.getElementById('header-user-pill');
+  if (headerUserPillBtn) {
+    headerUserPillBtn.addEventListener('click', () => {
+      if (isAdmin()) {
+        const manageBtn = document.getElementById('btn-manage-people');
+        if (manageBtn) manageBtn.click();
+      } else {
+        const profileBtn = document.getElementById('btn-user-profile-menu');
+        if (profileBtn) profileBtn.click();
+      }
+    });
+  }
 
   // Mobile menu toggle
   function toggleActivityMenu() {
@@ -826,6 +898,73 @@ document.addEventListener('DOMContentLoaded', () => {
      return items;
    }
 
+   function findBundleForTkdCode(rawTkd) {
+     const text = String(rawTkd || '').trim();
+     if (!text || !Array.isArray(zones) || !zones.length) return null;
+     const match = text.match(/(\d+)\s*[_-]\s*(\d+)/);
+     if (!match) return null;
+     const zoneNum = match[1];
+     const tkdNum = match[2];
+     const zone = zones.find((z) => getZoneNumberFromZoneId(z.id) === zoneNum);
+     if (!zone || !Array.isArray(zone.bundles)) return null;
+     const range = zone.bundles.find((r) => bundleContainsKey(r, tkdNum));
+     if (!range) return null;
+     return {
+       bundleId: getBundleId(zone.id, range),
+       zoneName: getShortZoneName(zone),
+       tkdRange: range,
+     };
+   }
+
+   function buildTkdBundlePillHtml(bundleInfo) {
+     if (!bundleInfo || !bundleInfo.bundleId) return '';
+     const bundleIdEsc = escapeHtml(bundleInfo.bundleId);
+     const bundleLabel = `${bundleInfo.zoneName} · ${bundleInfo.tkdRange}`;
+     const st = state && state[bundleInfo.bundleId];
+     const holder = st && st.personName ? String(st.personName).trim() : '';
+
+     if (!holder) {
+       return `<button type="button" class="tkd-bundle-pill tkd-bundle-pill--free" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" data-bundle-action="take" title="Взять связку ${escapeHtml(bundleLabel)}"><span class="tkd-pill-dot"></span><span>Свободна · Взять</span></button>`;
+     }
+
+     if (currentUser && holder === currentUser.name) {
+       return `<button type="button" class="tkd-bundle-pill tkd-bundle-pill--mine" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" data-bundle-action="return" title="Вернуть связку ${escapeHtml(bundleLabel)}"><span class="tkd-pill-dot"></span><span>У тебя · Вернуть</span></button>`;
+     }
+
+     const person = Array.isArray(people) ? people.find((p) => p.name === holder) : null;
+     const phone = person && person.phone ? String(person.phone).trim() : '';
+     if (phone) {
+       const telHref = phone.replace(/[^\d+]/g, '') || phone;
+       const phoneSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+       return `<a class="tkd-bundle-pill tkd-bundle-pill--taken" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" href="tel:${escapeHtml(telHref)}" title="Позвонить: ${escapeHtml(holder)} (${escapeHtml(phone)})">${phoneSvg}<span>${escapeHtml(holder)}</span></a>`;
+     }
+
+     return `<span class="tkd-bundle-pill tkd-bundle-pill--taken" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" title="Связка ${escapeHtml(bundleLabel)} у ${escapeHtml(holder)}"><span class="tkd-pill-dot"></span><span>${escapeHtml(holder)}</span></span>`;
+   }
+
+   function syncAccessTkdBundlePills() {
+     const pills = document.querySelectorAll('.tkd-bundle-pill[data-bundle-id]');
+     if (!pills.length) return;
+     pills.forEach((pill) => {
+       const bundleId = pill.dataset.bundleId;
+       const labelText = pill.dataset.bundleLabel || '';
+       if (!bundleId) return;
+       const parts = labelText.split(' · ');
+       const html = buildTkdBundlePillHtml({
+         bundleId,
+         zoneName: parts[0] || '',
+         tkdRange: parts[1] || '',
+       });
+       if (!html) return;
+       const temp = document.createElement('div');
+       temp.innerHTML = html;
+       const nextEl = temp.firstElementChild;
+       if (nextEl) {
+         pill.replaceWith(nextEl);
+       }
+     });
+   }
+
    function buildAddressCardTkdDetails(addr) {
       const entries = getDisplayTkdEntries(addr);
       if (!entries.length) {
@@ -841,7 +980,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       let html = '<div class="address-card__tkd-list">';
       sorted.forEach((e, idx) => {
-        html += `<div class="address-card__tkd-item">${formatTkdLineHtml(e.entrance, e.tkd, e.place)}</div>`;
+        const bundleInfo = findBundleForTkdCode(e.tkd);
+        const pillHtml = bundleInfo ? buildTkdBundlePillHtml(bundleInfo) : '';
+        html += `<div class="address-card__tkd-item"><span class="address-card__tkd-main">${formatTkdLineHtml(e.entrance, e.tkd, e.place)}</span>${pillHtml}</div>`;
         if (idx < sorted.length - 1) {
           html += '<div class="address-card__tkd-separator"></div>';
         }
@@ -2244,9 +2385,11 @@ saveZoneAccessData();
     updateSelectedBundlesDisplay();
     await load();
 
-    const anySuccess = results.some(r => r.status === 'fulfilled');
-    if (anySuccess) {
+    const successCount = results.filter(r => r.status === 'fulfilled').length;
+    if (successCount > 0) {
       triggerTakeGlow();
+      const w = pluralBundleRu(successCount, 'связка', 'связки', 'связок');
+      showToast(`Взято: ${successCount} ${w}`, 'success');
     }
   }
 
@@ -2302,9 +2445,11 @@ saveZoneAccessData();
     updateSelectedBundlesDisplay();
     await load();
 
-    const anySuccess = results.some(r => r.status === 'fulfilled');
-    if (anySuccess) {
+    const successCount = results.filter(r => r.status === 'fulfilled').length;
+    if (successCount > 0) {
       triggerReturnGlow();
+      const w = pluralBundleRu(successCount, 'связка', 'связки', 'связок');
+      showToast(`Возвращено: ${successCount} ${w}`, 'success');
     }
   }
 
@@ -2337,6 +2482,7 @@ saveZoneAccessData();
       });
       if (!res.ok) throw new Error('Failed to save comment');
       await load();
+      showToast(comment ? 'Комментарий сохранён' : 'Комментарий удалён', 'success');
     } catch (e) {
       console.error('Ошибка сохранения комментария', e);
       showCustomAlert('Не удалось сохранить комментарий на сервере.');
@@ -2456,7 +2602,7 @@ saveZoneAccessData();
         showCustomAlert(data.error || 'Не удалось изменить пароль');
         return;
       }
-      showCustomAlert('Пароль успешно изменен');
+      showToast('Пароль успешно изменён', 'success');
     } catch (e) {
       console.error('Ошибка изменения пароля', e);
       showCustomAlert('Не удалось изменить пароль.');
@@ -2571,7 +2717,7 @@ saveZoneAccessData();
     }
 
     const keyVariants = [key];
-    if (key.length >= 5 && key[1] === '0') {
+    if (key.length >= 4 && key[1] === '0') {
       keyVariants.push(key[0] + key.slice(2));
     }
 
@@ -3112,6 +3258,7 @@ saveZoneAccessData();
         const copiedIcon = btnCopyCredentials.querySelector('.icon-copied');
         if (copyIcon) copyIcon.style.display = 'none';
         if (copiedIcon) copiedIcon.style.display = '';
+        showToast('Логин и пароль скопированы', 'success');
         setTimeout(() => {
           if (copyIcon) copyIcon.style.display = '';
           if (copiedIcon) copiedIcon.style.display = 'none';
@@ -3731,10 +3878,11 @@ saveZoneAccessData();
     // Проверяем, может ли текущий пользователь возвращать ключи
     const canReturn = isAdmin() || (currentUser && selectedPerson === currentUser.name);
 
+    const countWord = pluralBundleRu(personBundles.length, 'связка', 'связки', 'связок');
     if (canReturn) {
-      viewKeysInfo.textContent = `Всего: ${personBundles.length} связок. Выбери, какие вернуть:`;
+      viewKeysInfo.textContent = `Всего: ${personBundles.length} ${countWord}. Выбери, какие вернуть:`;
     } else {
-      viewKeysInfo.textContent = `Всего связок: ${personBundles.length}`;
+      viewKeysInfo.textContent = `Всего: ${personBundles.length} ${countWord}`;
     }
 
     viewBundles.innerHTML = '';
@@ -3758,7 +3906,7 @@ saveZoneAccessData();
       
       const label = document.createElement('label');
       label.className = 'view-bundle-label';
-      label.textContent = `${bundle.zoneName} — ТКД ${bundle.tkdRange}`;
+      label.innerHTML = `<span class="bundle-item__zone">${escapeHtml(bundle.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(bundle.tkdRange)}</span>`;
       
       const timeInfo = document.createElement('span');
       timeInfo.className = 'view-bundle-time';
@@ -3788,7 +3936,7 @@ saveZoneAccessData();
     returnBtn.addEventListener('click', async () => {
       const bundleIds = Array.from(selectedReturnBundleIds);
       if (!bundleIds.length) {
-        showCustomAlert('Выбери связки для возврата');
+        showToast('Выбери связки для возврата', 'info');
         return;
       }
       await returnKeys(bundleIds);
@@ -3911,7 +4059,14 @@ saveZoneAccessData();
         showCustomAlert('У этого человека нет ключей');
         return;
       }
-      if (await showCustomConfirm(`Ты уверен, что хочешь вернуть все ${bundleIds.length} связок?`)) {
+      const bundleWord = (n) => {
+        const m10 = n % 10;
+        const m100 = n % 100;
+        if (m10 === 1 && m100 !== 11) return 'связку';
+        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'связки';
+        return 'связок';
+      };
+      if (await showCustomConfirm(`Ты уверен, что хочешь вернуть все ${bundleIds.length} ${bundleWord(bundleIds.length)}?`)) {
         await returnKeys(bundleIds);
         selectedPerson = null;
         renderPeople();
@@ -4014,9 +4169,11 @@ saveZoneAccessData();
     renderPeople();
     if (selectedPerson) renderViewPanel();
     renderOverdueNotification();
+    renderMyKeysBar();
     updateHistoryPersonFilter();
     renderHistory();
     renderAccessAdminLog();
+    syncAccessTkdBundlePills();
     
     // Show/hide people section based on whether any keys are taken and activity
     const hasTakenKeys = Object.keys(state).some(key => state[key] && state[key].personName);
@@ -4506,7 +4663,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       return;
     }
     if (!bundleIds.length) {
-      showCustomAlert('Выбери связку(и) (ТКД).');
+      showToast('Выбери хотя бы одну связку', 'info');
       return;
     }
     takeKeys(bundleIds, name);
@@ -4827,6 +4984,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || 'Не удалось передать связки');
         }
+        showToast(`Передано → ${targetName} (${bundleIds.length})`, 'success');
       } catch (e) {
         console.error('Ошибка передачи связок', e);
         showCustomAlert(e.message || 'Не удалось передать связки');
@@ -4981,6 +5139,37 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     });
   }
 
+  // Live Access <-> Keys pill click handler (take / return / call without collapsing card)
+  document.addEventListener('click', async (e) => {
+    const pill = e.target.closest('.tkd-bundle-pill');
+    if (!pill) return;
+    e.stopPropagation();
+
+    const action = pill.dataset.bundleAction;
+    const bundleId = pill.dataset.bundleId;
+    if (!action || !bundleId) return;
+
+    e.preventDefault();
+    if (!currentUser || !currentUser.name) {
+      showCustomAlert('Сначала войди в систему');
+      return;
+    }
+
+    if (pill.disabled) return;
+    pill.disabled = true;
+    pill.style.opacity = '0.65';
+
+    try {
+      if (action === 'take') {
+        await takeKeys([bundleId], currentUser.name);
+      } else if (action === 'return') {
+        await returnKeys([bundleId]);
+      }
+    } finally {
+      syncAccessTkdBundlePills();
+    }
+  });
+
   // People management modal toolbar: search, collapsible add form, role toggle, password generator
   const peopleManageSearchInput = document.getElementById('people-manage-search');
   if (peopleManageSearchInput) {
@@ -5053,6 +5242,54 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
   });
 
   loadZoneAccessData();
+
+  function renderMyKeysBar() {
+    const bar = document.getElementById('my-keys-bar');
+    const textEl = document.getElementById('my-keys-bar-text');
+    if (!bar || !textEl) return;
+    if (currentActivity !== 'keys' || !currentUser || !currentUser.name) {
+      bar.style.display = 'none';
+      return;
+    }
+    const count = getHeldBundlesCount(currentUser.name);
+    if (count <= 0) {
+      bar.style.display = 'none';
+      return;
+    }
+    textEl.textContent = `У тебя ${count} ${pluralBundleRu(count, 'связка', 'связки', 'связок')}`;
+    bar.style.display = 'flex';
+  }
+
+  const myKeysBarBtn = document.getElementById('my-keys-bar');
+  if (myKeysBarBtn) {
+    myKeysBarBtn.addEventListener('click', openMyKeysCard);
+  }
+
+  // Close open person key card (#view-panel) when clicking outside on empty space
+  document.addEventListener('click', (e) => {
+    if (!selectedPerson || !viewPanel || viewPanel.style.display === 'none') return;
+    // Ignore if any modal overlay is currently open
+    const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+      (m) => m.style.display && m.style.display !== 'none'
+    );
+    if (anyModalOpen) return;
+
+    const target = e.target;
+    if (
+      target.closest('#view-panel') ||
+      target.closest('#people-list') ||
+      target.closest('#my-keys-bar') ||
+      target.closest('#overdue-notification') ||
+      target.closest('.bundle-item--taken') ||
+      target.closest('.toast-container')
+    ) {
+      return;
+    }
+
+    selectedPerson = null;
+    renderPeople();
+    renderViewPanel();
+  });
 
   function openMyKeysCard() {
     if (!currentUser || !currentUser.name) return;

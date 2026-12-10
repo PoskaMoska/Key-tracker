@@ -14,35 +14,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Учет ключей — Киевстар</title>
-  <link rel="stylesheet" href="styles.css?v=202612100252" />
+  <link rel="stylesheet" href="styles.css?v=202612101807" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <!-- Activity dropdown menu (hidden by default) -->
-  <div class="activity-menu" id="activity-menu">
-    <button type="button" class="activity-menu-btn active" data-activity="keys">
-      <span class="activity-icon">🔑</span>
-      <span>Учёт ключей</span>
-    </button>
-    <button type="button" class="activity-menu-btn" data-activity="access">
-      <span class="activity-icon">🚪</span>
-      <span>Доступ</span>
-    </button>
-  </div>
+  <!-- Legacy activity dropdown menu (hidden; replaced by centered header tabs) -->
+  <div class="activity-menu" id="activity-menu" style="display: none;"></div>
 
-  <header class="header">
-    <div class="container">
-    <div class="header-row">
-      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn">
-        <span class="hamburger-icon">☰</span>
-      </button>
-      <div class="header-main">
-        <h1 class="logo">Учёт ключей</h1>
-        <p class="tagline">Киевстар — ключи от оборудования</p>
+  <header class="header header--tabs">
+    <div class="container header-container">
+      <div class="header-row">
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" style="display: none;" aria-hidden="true">
+          <span class="hamburger-icon">☰</span>
+        </button>
+        <nav class="header-nav-tabs" aria-label="Разделы">
+          <button type="button" class="header-tab-btn activity-menu-btn active" data-activity="keys">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><path d="M12.3 11.7L4 20"/><path d="M6.5 17.5L9 20"/><path d="M9.5 14.5L11.5 16.5"/></svg>
+            <span>Учёт ключей</span>
+          </button>
+          <button type="button" class="header-tab-btn activity-menu-btn" data-activity="access">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M9 9h1"/><path d="M14 9h1"/><path d="M9 13h1"/><path d="M14 13h1"/><path d="M10 21v-4h4v4"/></svg>
+            <span>Доступ</span>
+          </button>
+        </nav>
       </div>
-    </div>
     </div>
   </header>
 
@@ -80,6 +77,13 @@
   </div>
   <main class="main">
     <div class="container">
+      <button type="button" id="my-keys-bar" class="my-keys-bar" style="display: none;">
+        <span class="my-keys-bar__left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><path d="M12.3 11.7L4 20"/><path d="M6.5 17.5L9 20"/><path d="M9.5 14.5L11.5 16.5"/></svg>
+          <span id="my-keys-bar-text">У тебя 0 связок</span>
+        </span>
+        <span class="my-keys-bar__action">Открыть →</span>
+      </button>
       <div id="overdue-notification" class="overdue-notification" style="display: none;">
         <div class="overdue-notification__content">
           <span class="overdue-icon">⚠️</span>
@@ -746,6 +750,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=202612100252"></script>
+  <script src="app.js?v=202612101812"></script>
   </body>
 </html>
