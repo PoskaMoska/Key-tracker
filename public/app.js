@@ -305,6 +305,9 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       Object.assign(zoneAccessData, data || {});
       localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
       console.log('Zone access data loaded from server:', zoneAccessData);
+      if (bundleSearchQuery && bundleSearchQuery.trim()) {
+        renderBundleSelect();
+      }
     } catch (error) {
       console.error('Error loading zone access data from server:', error);
     }
@@ -2768,6 +2771,123 @@ saveZoneAccessData();
     });
   }
 
+  const ADDRESS_STOP_WORDS_KEYS = new Set([
+    'ул', 'улица', 'вул', 'вулиця', 'просп', 'пр', 'проспект',
+    'пер', 'переулок', 'пров', 'провулок', 'бул', 'бульвар',
+    'пл', 'площадь', 'площа', 'буд', 'дом', 'кв', 'подъезд', 'под'
+  ]);
+
+  function normalizeCyrillicForKeys(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/[іїй]/g, 'и')
+      .replace(/є/g, 'е')
+      .replace(/ґ/g, 'г')
+      .replace(/ё/g, 'е')
+      .replace(/[ьъ'’ʼ`"]/g, '')
+      .replace(/[,.;:!?()]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function levenshteinKeys(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    const dp = new Array(b.length + 1);
+    for (let j = 0; j <= b.length; j++) dp[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      let prev = dp[0];
+      dp[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const tmp = dp[j];
+        dp[j] = a[i - 1] === b[j - 1]
+          ? prev
+          : 1 + Math.min(prev, dp[j], dp[j - 1]);
+        prev = tmp;
+      }
+    }
+    return dp[b.length];
+  }
+
+  function addressTokenMatches(queryToken, targetTokens) {
+    if (!queryToken) return false;
+    if (/^\d+(?:\/\d+)?$/.test(queryToken)) {
+      return targetTokens.some((t) => {
+        if (t === queryToken || t.startsWith(queryToken + '/')) return true;
+        return t.replace(/[^\d/]/g, '') === queryToken;
+      });
+    }
+    const qStem = queryToken.length >= 5 ? queryToken.slice(0, queryToken.length - 2) : queryToken;
+    return targetTokens.some((t) => {
+      if (t.includes(queryToken) || queryToken.includes(t)) return true;
+      if (qStem.length >= 4 && t.startsWith(qStem)) return true;
+      if (queryToken.length >= 5 && t.length >= 5) {
+        const maxDist = queryToken.length >= 8 ? 2 : 1;
+        if (levenshteinKeys(queryToken, t) <= maxDist) return true;
+        if (qStem.length >= 4 && levenshteinKeys(qStem, t.slice(0, qStem.length)) <= 1) return true;
+      }
+      return false;
+    });
+  }
+
+  function getAddressMatchedBundles(rawQuery) {
+    const matchedMap = new Map();
+    const trimmed = String(rawQuery || '').trim();
+    if (trimmed.length < 2 || !/[a-zа-яёіїєґ]/i.test(trimmed)) return matchedMap;
+    if (/^(?:зона|zone)\s*\d*$/i.test(trimmed)) return matchedMap;
+
+    const normQuery = normalizeCyrillicForKeys(trimmed);
+    const rawTokens = normQuery.split(/\s+/).filter(Boolean);
+    const letterTokens = rawTokens.filter((t) => t.length >= 2 && /[a-zа-я]/i.test(t) && !ADDRESS_STOP_WORDS_KEYS.has(t));
+    const houseTokens = rawTokens.filter((t) => /^\d+(?:\/\d+)?$/.test(t) && t.length <= 4);
+    if (!letterTokens.length) return matchedMap;
+
+    Object.entries(zoneAccessData || {}).forEach(([, entries]) => {
+      if (!Array.isArray(entries)) return;
+      entries.forEach((addr) => {
+        const addrStr = String((addr && addr.address) || '').trim();
+        if (!addrStr) return;
+        const addrTokens = normalizeCyrillicForKeys(addrStr).split(/\s+/).filter(Boolean);
+
+        const allLettersMatch = letterTokens.every((lt) => addressTokenMatches(lt, addrTokens));
+        if (!allLettersMatch) return;
+        if (houseTokens.length > 0 && !houseTokens.every((ht) => addressTokenMatches(ht, addrTokens))) {
+          return;
+        }
+
+        const tkds = [];
+        if (Array.isArray(addr.tkdEntries)) {
+          addr.tkdEntries.forEach((entry) => {
+            const t = String((entry && entry.tkd) || '').trim();
+            if (t) tkds.push(t);
+          });
+        }
+        const fallbackText = [addr.code, ...(Array.isArray(addr.notes) ? addr.notes : [])].filter(Boolean).join(' ');
+        const fallbackMatches = fallbackText.match(/\b\d+\s*[_-]\s*\d+(?:(?:\.\.|-|–)\d+)?\b/g) || [];
+        fallbackMatches.forEach((t) => tkds.push(t.replace(/\s+/g, '')));
+
+        tkds.forEach((tkd) => {
+          const m = tkd.match(/^(\d+)[_-](\d+)(?:(?:\.\.|-|–)(\d+))?/);
+          if (!m) return;
+          const keyCandidates = [m[2]];
+          if (m[3]) keyCandidates.push(m[3]);
+          keyCandidates.forEach((kp) => {
+            const bundleInfo = findBundleForTkdCode(`${m[1]}_${kp}`);
+            if (!bundleInfo || !bundleInfo.bundleId) return;
+            if (!matchedMap.has(bundleInfo.bundleId)) {
+              matchedMap.set(bundleInfo.bundleId, []);
+            }
+            const arr = matchedMap.get(bundleInfo.bundleId);
+            if (!arr.includes(addrStr)) arr.push(addrStr);
+          });
+        });
+      });
+    });
+
+    return matchedMap;
+  }
+
   function bundleMatchesSearch(bundle, rawQuery) {
     const query = String(rawQuery || '').trim().toLowerCase();
     if (!query) return true;
@@ -3484,8 +3604,10 @@ saveZoneAccessData();
       return a.tkdRange.localeCompare(b.tkdRange, 'uk', { numeric: true });
     });
 
+    const addressMatchedMap = bundleSearchQuery ? getAddressMatchedBundles(bundleSearchQuery) : new Map();
+
     const searchMatchedBundles = bundleSearchQuery
-      ? sortedBundles.filter((b) => bundleMatchesSearch(b, bundleSearchQuery))
+      ? sortedBundles.filter((b) => bundleMatchesSearch(b, bundleSearchQuery) || addressMatchedMap.has(b.bundleId))
       : sortedBundles;
 
     // Update live counts on filter chips (both main & catalog modal)
@@ -3583,9 +3705,25 @@ saveZoneAccessData();
           text.innerHTML = `<span class="bundle-item__zone">${escapeHtml(b.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(b.tkdRange)}</span>`;
         }
 
+        const matchedAddrs = addressMatchedMap.get(b.bundleId);
         label.appendChild(checkbox);
         label.appendChild(dot);
-        label.appendChild(text);
+        if (matchedAddrs && matchedAddrs.length) {
+          const infoWrap = document.createElement('span');
+          infoWrap.className = 'bundle-item__info';
+          infoWrap.appendChild(text);
+
+          const addrBadge = document.createElement('span');
+          addrBadge.className = 'bundle-item__addr';
+          const firstAddr = matchedAddrs[0];
+          const extraCount = matchedAddrs.length > 1 ? ` (+${matchedAddrs.length - 1})` : '';
+          addrBadge.title = matchedAddrs.join(' · ');
+          addrBadge.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escapeHtml(firstAddr + extraCount)}</span>`;
+          infoWrap.appendChild(addrBadge);
+          label.appendChild(infoWrap);
+        } else {
+          label.appendChild(text);
+        }
 
         const meta = document.createElement('span');
         meta.className = 'bundle-item__meta';
@@ -3744,6 +3882,114 @@ saveZoneAccessData();
       personDiv.appendChild(chip);
       peopleList.appendChild(personDiv);
     });
+  }
+
+  function openTransferModalForPerson(fromPerson, precheckedIds = [], preselectTargetName = '') {
+    const bundlesOwned = getAllBundles().filter((b) => state[b.bundleId] && state[b.bundleId].personName === fromPerson);
+    if (!bundlesOwned.length) {
+      showCustomAlert('Нет связок для передачи');
+      return;
+    }
+
+    selectedPerson = fromPerson;
+    const bundleIds = Array.isArray(precheckedIds) ? precheckedIds.slice() : [];
+    window.currentTransferBundleIds = bundleIds.slice();
+
+    const selectEl = document.getElementById('transfer-person-select');
+    if (selectEl) selectEl.innerHTML = '';
+
+    const availablePeople = people.filter((p) => p.name !== fromPerson);
+    if (availablePeople.length === 0) {
+      showCustomAlert('Нет других сотрудников для передачи');
+      return;
+    }
+
+    availablePeople.forEach((p) => {
+      const option = document.createElement('option');
+      option.value = p.name;
+      option.textContent = p.name;
+      if (selectEl) selectEl.appendChild(option);
+    });
+    if (selectEl && preselectTargetName && availablePeople.some((p) => p.name === preselectTargetName)) {
+      selectEl.value = preselectTargetName;
+    }
+
+    const transferFromEl = document.getElementById('transfer-modal-from');
+    if (transferFromEl) {
+      transferFromEl.textContent = fromPerson ? `От: ${fromPerson}` : '';
+    }
+
+    const syncTransferControls = () => {
+      const listEl = document.getElementById('transfer-bundles-list');
+      const toggleBtn = document.getElementById('transfer-toggle-all');
+      const confirmBtn = document.getElementById('transfer-confirm-btn');
+      if (!listEl) return;
+      const allCbs = Array.from(listEl.querySelectorAll('input[type="checkbox"]'));
+      const checkedCount = allCbs.filter((cb) => cb.checked).length;
+      if (toggleBtn) {
+        toggleBtn.style.display = allCbs.length > 1 ? '' : 'none';
+        toggleBtn.textContent = checkedCount === allCbs.length ? 'Снять все' : 'Выбрать все';
+      }
+      if (confirmBtn) {
+        confirmBtn.disabled = checkedCount === 0;
+      }
+    };
+
+    const bundlesListEl = document.getElementById('transfer-bundles-list');
+    if (bundlesListEl) {
+      bundlesListEl.innerHTML = '';
+      bundlesOwned.forEach((b) => {
+        const item = document.createElement('label');
+        const isInitiallyChecked = bundleIds.includes(b.bundleId);
+        item.className = 'transfer-bundle-row' + (isInitiallyChecked ? ' is-checked' : '');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = b.bundleId;
+        checkbox.checked = isInitiallyChecked;
+
+        checkbox.addEventListener('change', () => {
+          item.classList.toggle('is-checked', checkbox.checked);
+          if (checkbox.checked) {
+            if (!window.currentTransferBundleIds.includes(b.bundleId)) {
+              window.currentTransferBundleIds.push(b.bundleId);
+            }
+          } else {
+            window.currentTransferBundleIds = window.currentTransferBundleIds.filter((id) => id !== b.bundleId);
+          }
+          syncTransferControls();
+        });
+
+        const label = document.createElement('span');
+        label.className = 'view-bundle-label';
+        label.innerHTML = `<span class="bundle-item__zone">${escapeHtml(b.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(b.tkdRange)}</span>`;
+
+        item.appendChild(checkbox);
+        item.appendChild(label);
+        bundlesListEl.appendChild(item);
+      });
+    }
+
+    const transferToggleAllBtn = document.getElementById('transfer-toggle-all');
+    if (transferToggleAllBtn) {
+      transferToggleAllBtn.onclick = () => {
+        const listEl = document.getElementById('transfer-bundles-list');
+        if (!listEl) return;
+        const allCbs = Array.from(listEl.querySelectorAll('input[type="checkbox"]'));
+        const shouldCheck = allCbs.some((cb) => !cb.checked);
+        allCbs.forEach((cb) => {
+          cb.checked = shouldCheck;
+          const row = cb.closest('.transfer-bundle-row');
+          if (row) row.classList.toggle('is-checked', shouldCheck);
+        });
+        window.currentTransferBundleIds = shouldCheck ? allCbs.map((cb) => cb.value) : [];
+        syncTransferControls();
+      };
+    }
+    syncTransferControls();
+
+    const transferModalEl = document.getElementById('transfer-modal');
+    if (transferModalEl) transferModalEl.style.display = 'flex';
   }
 
   function renderViewPanel() {
@@ -3953,101 +4199,7 @@ saveZoneAccessData();
     
     transferBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span>Передать</span>';
     transferBtn.addEventListener('click', () => {
-      const bundleIds = Array.from(selectedReturnBundleIds);
-      window.currentTransferBundleIds = bundleIds.slice();
-      const selectEl = document.getElementById('transfer-person-select');
-      if (selectEl) selectEl.innerHTML = '';
-      
-      const availablePeople = people.filter(p => p.name !== selectedPerson);
-      if (availablePeople.length === 0) {
-        showCustomAlert('Нет других сотрудников для передачи');
-        return;
-      }
-      
-      availablePeople.forEach(p => {
-        const option = document.createElement('option');
-        option.value = p.name;
-        option.textContent = p.name;
-        if (selectEl) selectEl.appendChild(option);
-      });
-      
-      const transferFromEl = document.getElementById('transfer-modal-from');
-      if (transferFromEl) {
-        transferFromEl.textContent = selectedPerson ? `От: ${selectedPerson}` : '';
-      }
-
-      const syncTransferControls = () => {
-        const listEl = document.getElementById('transfer-bundles-list');
-        const toggleBtn = document.getElementById('transfer-toggle-all');
-        const confirmBtn = document.getElementById('transfer-confirm-btn');
-        if (!listEl) return;
-        const allCbs = Array.from(listEl.querySelectorAll('input[type="checkbox"]'));
-        const checkedCount = allCbs.filter((cb) => cb.checked).length;
-        if (toggleBtn) {
-          toggleBtn.style.display = allCbs.length > 1 ? '' : 'none';
-          toggleBtn.textContent = checkedCount === allCbs.length ? 'Снять все' : 'Выбрать все';
-        }
-        if (confirmBtn) {
-          confirmBtn.disabled = checkedCount === 0;
-        }
-      };
-
-      const bundlesListEl = document.getElementById('transfer-bundles-list');
-      if (bundlesListEl) {
-        bundlesListEl.innerHTML = '';
-        // Показываем ВСЕ связки сотрудника
-        personBundles.forEach(b => {
-          const item = document.createElement('label');
-          const isInitiallyChecked = bundleIds.includes(b.bundleId);
-          item.className = 'transfer-bundle-row' + (isInitiallyChecked ? ' is-checked' : '');
-
-          const checkbox = document.createElement('input');
-          checkbox.type = 'checkbox';
-          checkbox.value = b.bundleId;
-          checkbox.checked = isInitiallyChecked;
-
-          checkbox.addEventListener('change', () => {
-            item.classList.toggle('is-checked', checkbox.checked);
-            if (checkbox.checked) {
-              if (!window.currentTransferBundleIds.includes(b.bundleId)) {
-                window.currentTransferBundleIds.push(b.bundleId);
-              }
-            } else {
-              window.currentTransferBundleIds = window.currentTransferBundleIds.filter(id => id !== b.bundleId);
-            }
-            syncTransferControls();
-          });
-
-          const label = document.createElement('span');
-          label.className = 'view-bundle-label';
-          label.innerHTML = `<span class="bundle-item__zone">${escapeHtml(b.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(b.tkdRange)}</span>`;
-
-          item.appendChild(checkbox);
-          item.appendChild(label);
-          bundlesListEl.appendChild(item);
-        });
-      }
-
-      const transferToggleAllBtn = document.getElementById('transfer-toggle-all');
-      if (transferToggleAllBtn) {
-        transferToggleAllBtn.onclick = () => {
-          const listEl = document.getElementById('transfer-bundles-list');
-          if (!listEl) return;
-          const allCbs = Array.from(listEl.querySelectorAll('input[type="checkbox"]'));
-          const shouldCheck = allCbs.some((cb) => !cb.checked);
-          allCbs.forEach((cb) => {
-            cb.checked = shouldCheck;
-            const row = cb.closest('.transfer-bundle-row');
-            if (row) row.classList.toggle('is-checked', shouldCheck);
-          });
-          window.currentTransferBundleIds = shouldCheck ? allCbs.map((cb) => cb.value) : [];
-          syncTransferControls();
-        };
-      }
-      syncTransferControls();
-
-      const transferModalEl = document.getElementById('transfer-modal');
-      if (transferModalEl) transferModalEl.style.display = 'flex';
+      openTransferModalForPerson(selectedPerson, Array.from(selectedReturnBundleIds));
     });
 
     returnAllBtn.type = 'button';
@@ -5268,13 +5420,15 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
   // Close open person key card (#view-panel) when clicking outside on empty space
   document.addEventListener('click', (e) => {
     if (!selectedPerson || !viewPanel || viewPanel.style.display === 'none') return;
+    const target = e.target;
+    // Ignore if target was detached during re-render (e.g., clicking a person chip rebuilds #people-list)
+    if (!target || !document.body.contains(target)) return;
     // Ignore if any modal overlay is currently open
     const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
       (m) => m.style.display && m.style.display !== 'none'
     );
     if (anyModalOpen) return;
 
-    const target = e.target;
     if (
       target.closest('#view-panel') ||
       target.closest('#people-list') ||
@@ -5319,6 +5473,453 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         window.history.replaceState({}, '', cleanUrl);
       }
     } catch (e) {}
+
+    // --- Smart AI Voice Assistant for Keys Tab ---
+    const voicePanel = document.getElementById('voice-assistant-panel');
+    const voiceMicButtons = [
+      document.getElementById('btn-bundle-voice'),
+      document.getElementById('btn-bundle-modal-voice'),
+    ].filter(Boolean);
+
+    let activeVoiceRecognition = null;
+    let voiceIsListening = false;
+
+    const setVoiceButtonsState = (mode) => {
+      voiceMicButtons.forEach((btn) => {
+        btn.classList.toggle('is-listening', mode === 'listening');
+        btn.classList.toggle('is-loading', mode === 'loading');
+      });
+    };
+
+    const closeVoicePanel = () => {
+      if (!voicePanel) return;
+      voicePanel.style.display = 'none';
+      voicePanel.innerHTML = '';
+    };
+
+    const formatVoiceBundleLabel = (bundleId) => {
+      const m = String(bundleId || '').match(/^zone_(\d+)_(.+)$/i);
+      return m ? `Зона ${m[1]} · ${m[2]}` : String(bundleId || '');
+    };
+
+    const findPersonTelHref = (name) => {
+      const person = people.find((p) => p.name === name);
+      if (!person || !person.phone) return null;
+      const cleaned = String(person.phone).replace(/[^\d+]/g, '');
+      return { phone: person.phone, href: `tel:${cleaned || person.phone}` };
+    };
+
+    const openHolderCardByName = (holderName) => {
+      if (!holderName) return;
+      selectedPerson = holderName;
+      renderPeople();
+      renderViewPanel();
+      if (viewPanel) {
+        viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    };
+
+    const setSearchFilterForVoice = (queryText) => {
+      bundleSearchQuery = String(queryText || '').trim();
+      if (bundleSearch) {
+        bundleSearch.value = bundleSearchQuery;
+        bundleSearch.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (bundleModalSearch) {
+        bundleModalSearch.value = bundleSearchQuery;
+        bundleModalSearch.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      renderBundleSelect();
+    };
+
+    const renderListeningVoicePanel = (interimText) => {
+      if (!voicePanel) return;
+      voicePanel.style.display = 'block';
+      voicePanel.innerHTML = `
+        <div class="voice-action-card voice-action-card--listening">
+          <div class="voice-action-card__head">
+            <span class="voice-action-card__badge"><span class="voice-dot-live"></span>Слушаю команду...</span>
+            <span class="voice-action-card__warn-actions">
+              <button type="button" class="voice-mini-link" id="voice-type-fallback-btn">Текстом</button>
+              <button type="button" class="voice-action-card__close" id="voice-stop-btn" title="Остановить">&times;</button>
+            </span>
+          </div>
+          <div class="voice-action-card__quote">${interimText ? `«${escapeHtml(interimText)}»` : 'Скажи, например: «Возьми 1_101», «Майдану 8» или «Передай 1_121 Богдану»'}</div>
+        </div>
+      `;
+      const typeBtn = document.getElementById('voice-type-fallback-btn');
+      if (typeBtn) {
+        typeBtn.addEventListener('click', () => {
+          if (activeVoiceRecognition) {
+            try { activeVoiceRecognition.abort ? activeVoiceRecognition.abort() : activeVoiceRecognition.stop(); } catch (_) {}
+          }
+          voiceIsListening = false;
+          setVoiceButtonsState('idle');
+          closeVoicePanel();
+          fallbackTextVoicePrompt();
+        });
+      }
+      const stopBtn = document.getElementById('voice-stop-btn');
+      if (stopBtn) {
+        stopBtn.addEventListener('click', () => {
+          if (activeVoiceRecognition) {
+            try { activeVoiceRecognition.stop(); } catch (_) {}
+          }
+          voiceIsListening = false;
+          setVoiceButtonsState('idle');
+          closeVoicePanel();
+        });
+      }
+    };
+
+    const applyVoiceCommandResult = async (result) => {
+      if (!result) return;
+      closeBundleCatalogModal();
+
+      const intent = result.intent || 'search';
+      const matchedIds = Array.isArray(result.bundleIds) ? result.bundleIds : [];
+      const currentName = String(currentUser && currentUser.name ? currentUser.name : '').trim();
+
+      if (intent === 'search') {
+        const q = result.searchQuery || (matchedIds.length === 1 ? matchedIds[0].replace(/^zone_/, '') : result.transcript);
+        setSearchFilterForVoice(q);
+        closeVoicePanel();
+        showToast(result.explanation || `Поиск: ${q}`, 'info');
+        return;
+      }
+
+      if (intent === 'find_holder') {
+        const takenHolders = [];
+        const freeOnes = [];
+        matchedIds.forEach((id) => {
+          const st = state[id];
+          if (st && st.personName) {
+            takenHolders.push({ bundleId: id, holder: st.personName });
+          } else {
+            freeOnes.push(id);
+          }
+        });
+
+        if (takenHolders.length) {
+          openHolderCardByName(takenHolders[0].holder);
+          closeVoicePanel();
+          showToast(`${formatVoiceBundleLabel(takenHolders[0].bundleId)} → у ${takenHolders[0].holder}`, 'info');
+          return;
+        }
+        if (result.targetPersonName) {
+          openHolderCardByName(result.targetPersonName);
+          closeVoicePanel();
+          return;
+        }
+        if (freeOnes.length) {
+          setSearchFilterForVoice(result.searchQuery || freeOnes[0].replace(/^zone_/, ''));
+          closeVoicePanel();
+          showToast(`${formatVoiceBundleLabel(freeOnes[0])} — свободна`, 'success');
+          return;
+        }
+        showToast('Связка или сотрудник не найдены', 'info');
+        closeVoicePanel();
+        return;
+      }
+
+      if (intent === 'transfer') {
+        const ownBundles = getAllBundles().filter((b) => state[b.bundleId] && state[b.bundleId].personName === currentName);
+        if (!ownBundles.length) {
+          showToast('У тебя сейчас нет связок для передачи', 'info');
+          closeVoicePanel();
+          return;
+        }
+        const matchedSet = new Set(matchedIds);
+        const prechecked = matchedIds.length
+          ? ownBundles.filter((b) => matchedSet.has(b.bundleId)).map((b) => b.bundleId)
+          : ownBundles.map((b) => b.bundleId);
+
+        if (matchedIds.length && !prechecked.length) {
+          showToast('Указанные связки сейчас не у тебя', 'info');
+          closeVoicePanel();
+          return;
+        }
+        closeVoicePanel();
+        openTransferModalForPerson(currentName, prechecked, result.targetPersonName || '');
+        return;
+      }
+
+      if (intent === 'return' || intent === 'return_all') {
+        const ownBundles = getAllBundles().filter((b) => state[b.bundleId] && state[b.bundleId].personName === currentName);
+        const matchedSet = new Set(matchedIds);
+        let toReturn = intent === 'return_all'
+          ? ownBundles.map((b) => b.bundleId)
+          : ownBundles.filter((b) => matchedSet.has(b.bundleId)).map((b) => b.bundleId);
+
+        if (!toReturn.length && isAdmin() && matchedIds.length) {
+          toReturn = matchedIds.filter((id) => state[id] && state[id].personName);
+        }
+
+        if (!toReturn.length) {
+          showToast(intent === 'return_all' ? 'У тебя сейчас нет связок на руках' : 'Указанные связки не числятся за тобой', 'info');
+          closeVoicePanel();
+          return;
+        }
+
+        if (!voicePanel) return;
+        const pillsHtml = toReturn.map((id) => `<span class="voice-bundle-pill">${escapeHtml(formatVoiceBundleLabel(id))}</span>`).join('');
+        voicePanel.style.display = 'block';
+        voicePanel.innerHTML = `
+          <div class="voice-action-card">
+            <div class="voice-action-card__head">
+              <span class="voice-action-card__badge">Вернуть связки (${toReturn.length})</span>
+              <button type="button" class="voice-action-card__close" id="voice-cancel-btn" aria-label="Отмена">&times;</button>
+            </div>
+            <div class="voice-action-card__quote">«${escapeHtml(result.transcript)}»</div>
+            <div class="voice-action-card__bundles">${pillsHtml}</div>
+            <div class="voice-action-card__actions">
+              <button type="button" class="btn btn-take" id="voice-confirm-return">Вернуть (${toReturn.length})</button>
+              <button type="button" class="btn btn-ghost-action" id="voice-dismiss-btn">Отмена</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('voice-confirm-return')?.addEventListener('click', async () => {
+          closeVoicePanel();
+          await returnKeys(toReturn);
+          renderPeople();
+          renderViewPanel();
+        });
+        document.getElementById('voice-cancel-btn')?.addEventListener('click', closeVoicePanel);
+        document.getElementById('voice-dismiss-btn')?.addEventListener('click', closeVoicePanel);
+        return;
+      }
+
+      // intent === 'take'
+      const freeToTake = [];
+      const alreadyTaken = [];
+      matchedIds.forEach((id) => {
+        const st = state[id];
+        if (st && st.personName) {
+          alreadyTaken.push({ bundleId: id, holder: st.personName });
+        } else {
+          freeToTake.push(id);
+        }
+      });
+
+      if (!matchedIds.length) {
+        if (result.searchQuery) setSearchFilterForVoice(result.searchQuery);
+        showToast('Не удалось точно определить связку — проверь поиск', 'info');
+        closeVoicePanel();
+        return;
+      }
+
+      freeToTake.forEach((id) => selectedBundleIds.add(id));
+      if (result.searchQuery) {
+        setSearchFilterForVoice(result.searchQuery);
+      } else {
+        renderBundleSelect();
+      }
+      updateSelectedBundlesDisplay();
+
+      if (!voicePanel) return;
+      const freePills = freeToTake.map((id) => `<span class="voice-bundle-pill">${escapeHtml(formatVoiceBundleLabel(id))}</span>`).join('');
+      const takenWarns = alreadyTaken.map((item) => {
+        const tel = findPersonTelHref(item.holder);
+        const callHtml = tel ? `<a class="voice-mini-link" href="${escapeHtml(tel.href)}">Позвонить</a>` : '';
+        return `
+          <div class="voice-action-card__warn">
+            <span>${escapeHtml(formatVoiceBundleLabel(item.bundleId))} уже у: <strong>${escapeHtml(item.holder)}</strong></span>
+            <span class="voice-action-card__warn-actions">
+              ${callHtml}
+              <button type="button" class="voice-mini-link voice-open-holder-btn" data-holder="${escapeHtml(item.holder)}">Открыть</button>
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      voicePanel.style.display = 'block';
+      voicePanel.innerHTML = `
+        <div class="voice-action-card">
+          <div class="voice-action-card__head">
+            <span class="voice-action-card__badge">${freeToTake.length ? `Взять связки (${freeToTake.length})` : 'Связки уже заняты'}</span>
+            <button type="button" class="voice-action-card__close" id="voice-cancel-btn" aria-label="Закрыть">&times;</button>
+          </div>
+          <div class="voice-action-card__quote">«${escapeHtml(result.transcript)}»</div>
+          ${freePills ? `<div class="voice-action-card__bundles">${freePills}</div>` : ''}
+          ${takenWarns}
+          <div class="voice-action-card__actions">
+            ${freeToTake.length ? `<button type="button" class="btn btn-take" id="voice-confirm-take">Взять (${freeToTake.length})</button>` : ''}
+            <button type="button" class="btn btn-ghost-action" id="voice-dismiss-btn">${freeToTake.length ? 'Отмена' : 'Понятно'}</button>
+          </div>
+        </div>
+      `;
+
+      voicePanel.querySelectorAll('.voice-open-holder-btn').forEach((btn) => {
+        btn.addEventListener('click', () => openHolderCardByName(btn.dataset.holder));
+      });
+      document.getElementById('voice-confirm-take')?.addEventListener('click', async () => {
+        if (!currentName) {
+          showCustomAlert('Не удалось определить авторизованного пользователя.');
+          return;
+        }
+        closeVoicePanel();
+        await takeKeys(freeToTake, currentName);
+      });
+      document.getElementById('voice-cancel-btn')?.addEventListener('click', () => {
+        freeToTake.forEach((id) => selectedBundleIds.delete(id));
+        renderBundleSelect();
+        updateSelectedBundlesDisplay();
+        closeVoicePanel();
+      });
+      document.getElementById('voice-dismiss-btn')?.addEventListener('click', closeVoicePanel);
+    };
+
+    const submitVoiceTranscript = async (transcript) => {
+      const clean = String(transcript || '').trim();
+      if (!clean) {
+        closeVoicePanel();
+        setVoiceButtonsState('idle');
+        return;
+      }
+      setVoiceButtonsState('loading');
+      if (voicePanel) {
+        voicePanel.style.display = 'block';
+        voicePanel.innerHTML = `
+          <div class="voice-action-card">
+            <div class="voice-action-card__head">
+              <span class="voice-action-card__badge">Распознаю команду...</span>
+            </div>
+            <div class="voice-action-card__quote">«${escapeHtml(clean)}»</div>
+          </div>
+        `;
+      }
+
+      try {
+        const res = await fetch(API_BASE + '/api/voice/keys-parse', {
+          method: 'POST',
+          headers: buildAuthJsonHeaders(),
+          body: JSON.stringify({ transcript: clean }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Не удалось распознать команду');
+        }
+        setVoiceButtonsState('idle');
+        await applyVoiceCommandResult(data);
+      } catch (err) {
+        console.error('Voice keys-parse error:', err);
+        setVoiceButtonsState('idle');
+        closeVoicePanel();
+        showToast(err.message || 'Ошибка голосового разбора', 'error');
+      }
+    };
+
+    const fallbackTextVoicePrompt = async () => {
+      const typed = await showCustomPrompt({
+        title: 'Голосовая команда',
+        subtitle: 'Напиши фразу — например: «Возьми первую зону сто один», «Майдану 8» или «Передай 1_121 Богдану»',
+        label: 'Команда:',
+        placeholder: 'Возьми 1_101 или майдану 8',
+      });
+      if (typed && typed.trim()) {
+        await submitVoiceTranscript(typed.trim());
+      }
+    };
+
+    const startVoiceKeyCapture = () => {
+      if (!authToken) return;
+      if (voiceIsListening && activeVoiceRecognition) {
+        try { activeVoiceRecognition.stop(); } catch (_) {}
+        voiceIsListening = false;
+        setVoiceButtonsState('idle');
+        closeVoicePanel();
+        return;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        fallbackTextVoicePrompt();
+        return;
+      }
+
+      closeBundleCatalogModal();
+      const recognition = new SpeechRecognition();
+      activeVoiceRecognition = recognition;
+      voiceIsListening = true;
+
+      const browserLang = String(navigator.language || '').toLowerCase();
+      recognition.lang = browserLang.startsWith('uk') ? 'uk-UA' : 'ru-RU';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 3;
+      recognition.continuous = false;
+
+      let latestTranscript = '';
+      let handledFinal = false;
+
+      setVoiceButtonsState('listening');
+      renderListeningVoicePanel('');
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        let finalStr = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) {
+            finalStr += piece + ' ';
+          } else {
+            interim += piece;
+          }
+        }
+        if (interim) {
+          latestTranscript = interim.trim();
+          renderListeningVoicePanel(latestTranscript);
+        }
+        if (finalStr.trim()) {
+          handledFinal = true;
+          latestTranscript = finalStr.trim();
+          voiceIsListening = false;
+          setVoiceButtonsState('loading');
+          submitVoiceTranscript(latestTranscript);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        voiceIsListening = false;
+        setVoiceButtonsState('idle');
+        closeVoicePanel();
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture' || event.error === 'network') {
+          fallbackTextVoicePrompt();
+        } else if (event.error !== 'aborted') {
+          showToast('Речь не распознана — можно ввести текстом', 'info');
+          fallbackTextVoicePrompt();
+        }
+      };
+
+      recognition.onend = () => {
+        voiceIsListening = false;
+        activeVoiceRecognition = null;
+        if (!handledFinal) {
+          if (latestTranscript) {
+            submitVoiceTranscript(latestTranscript);
+          } else {
+            setVoiceButtonsState('idle');
+            closeVoicePanel();
+          }
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (err) {
+        voiceIsListening = false;
+        setVoiceButtonsState('idle');
+        closeVoicePanel();
+        fallbackTextVoicePrompt();
+      }
+    };
+
+    voiceMicButtons.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        startVoiceKeyCapture();
+      });
+    });
 
     // Register service worker for push notifications
     if ('serviceWorker' in navigator) {

@@ -902,23 +902,34 @@
 .overdue-notification .container,
 .overdue-notification__content {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
   padding: 0;
   margin: 0;
   max-width: none;
 }
 
+.overdue-header-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  flex-wrap: nowrap;
+}
+
 .overdue-icon {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .overdue-text {
   font-weight: 600;
   color: #fde68a;
   font-size: 0.9rem;
+  line-height: 1.25;
+  min-width: 0;
 }
 
 #overdue-count,
@@ -931,6 +942,16 @@
   font-size: 0.8rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .overdue-header-row {
+    gap: 0.38rem;
+  }
+  .overdue-text {
+    font-size: 0.82rem !important;
+  }
 }
 
 .overdue-list {

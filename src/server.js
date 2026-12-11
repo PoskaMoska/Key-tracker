@@ -8,7 +8,7 @@ const { handleLogin, handleWhoami, handleTryAutoLogin } = require('./routes/auth
 const { handleGetState, handleTakeKeys, handleReturnKeys, handleTransferKeys, handleSetComment, handleGetHistory } = require('./routes/keys');
 const { handleGetUsers, handleAddUser, handleUpdateUser, handleDeleteUser, handleChangePassword, handleGetPassword } = require('./routes/users');
 const { handleGetZoneAccess, handleGetZoneAccessFull, handleReplaceZoneAccess } = require('./routes/zoneAccess');
-const { handleParseVoice } = require('./routes/voice');
+const { handleParseVoice, handleParseKeyVoice } = require('./routes/voice');
 const { handleSubscribe, handleUnsubscribe, handleGetVapidKey, handleTestPush } = require('./routes/push');
 const PushService = require('./services/PushService');
 const botdataRoutes = require('./routes/botdata');
@@ -174,6 +174,7 @@ function matchRoute(pathname, method) {
     'GET /api/zone-access/full': withErrorHandling(requireAuth(authenticate, handleGetZoneAccessFull)),
     'PUT /api/zone-access': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleReplaceZoneAccess)),
     'POST /api/voice/parse': withErrorHandling(requireAuth(authenticate, handleParseVoice)),
+    'POST /api/voice/keys-parse': withErrorHandling(requireAuth(authenticate, handleParseKeyVoice)),
     'GET /api/botdata/stats': withErrorHandling(requireAuth(authenticate, botdataRoutes)),
     'GET /api/botdata/keys': withErrorHandling(requireAuth(authenticate, botdataRoutes)),
     'GET /api/botdata/keys/zone/:zone': withErrorHandling(requireAuth(authenticate, botdataRoutes)),
@@ -289,7 +290,7 @@ async function startServer(port = DEFAULT_PORT) {
     const nextRun = new Date(Date.now() + delay);
     console.log(`[Push] Evening reminder scheduled for ${REMINDER_HOUR_KYIV}:00 Europe/Kyiv (in ${Math.round(delay / 60000)} min, ${nextRun.toISOString()})`);
 
-    setTimeout(async () => {
+    const t = setTimeout(async () => {
       try {
         console.log('[Push] Evening reminder: checking unreturned keys...');
         const results = await PushService.notifyUsersWithUnreturnedKeys();
@@ -299,6 +300,7 @@ async function startServer(port = DEFAULT_PORT) {
       }
       scheduleEveningReminder();
     }, delay);
+    if (typeof t.unref === 'function') t.unref();
   };
   scheduleEveningReminder();
 

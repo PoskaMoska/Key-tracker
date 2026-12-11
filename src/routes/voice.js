@@ -1,5 +1,6 @@
 const { parseJsonBody, sendJson } = require('../utils/http');
 const VoiceParsingService = require('../services/VoiceParsingService');
+const KeyVoiceService = require('../services/KeyVoiceService');
 const ZoneAccessService = require('../services/ZoneAccessService');
 
 async function handleParseVoice(req, res) {
@@ -50,6 +51,19 @@ async function handleParseVoice(req, res) {
   sendJson(res, 200, parsed);
 }
 
+async function handleParseKeyVoice(req, res) {
+  const body = await parseJsonBody(req);
+  const transcript = typeof body.transcript === 'string' ? body.transcript.trim() : '';
+  const currentUserName = (req.user && req.user.name) || '';
+
+  const parsed = await KeyVoiceService.parseKeyVoiceCommand({
+    transcript,
+    currentUserName,
+  });
+  sendJson(res, 200, parsed);
+}
+
 module.exports = {
   handleParseVoice,
+  handleParseKeyVoice,
 };
