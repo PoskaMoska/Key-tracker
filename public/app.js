@@ -982,30 +982,127 @@ document.addEventListener('DOMContentLoaded', () => {
      });
    }
 
+   function classifyTkdPlacement(placeStr) {
+      const p = String(placeStr || '').toLowerCase();
+      if (/підвал|подвал|цокол|1\s*(?:поверх|этаж|эт\b)/.test(p)) return 'basement';
+      if (/(?:[2-8]\s*(?:поверх|этаж|эт\b)|щитов|сходов|лестнич|тамбур|коридор)/.test(p)) return 'mid';
+      return 'roof'; // Передліфтова, Техповерх, Горище, Надбудова, Дах, Маш.від
+    }
+
    function buildAddressCardTkdDetails(addr) {
       const entries = getDisplayTkdEntries(addr);
       if (!entries.length) {
         return '<div class="address-card__tkd-empty">Нет данных ТКД — добавь в форме редактирования (✎).</div>';
       }
-      const sorted = [...entries].sort((a, b) => {
-        const an = parseInt(String(a.entrance || '').trim(), 10);
-        const bn = parseInt(String(b.entrance || '').trim(), 10);
-        if (Number.isFinite(an) && Number.isFinite(bn)) return an - bn;
-        if (Number.isFinite(an)) return -1;
-        if (Number.isFinite(bn)) return 1;
-        return String(a.entrance || '').localeCompare(String(b.entrance || ''));
-      });
-      let html = '<div class="address-card__tkd-list">';
-      sorted.forEach((e, idx) => {
-        const bundleInfo = findBundleForTkdCode(e.tkd);
-        const pillHtml = bundleInfo ? buildTkdBundlePillHtml(bundleInfo) : '';
-        html += `<div class="address-card__tkd-item"><span class="address-card__tkd-main">${formatTkdLineHtml(e.entrance, e.tkd, e.place)}</span>${pillHtml}</div>`;
-        if (idx < sorted.length - 1) {
-          html += '<div class="address-card__tkd-separator"></div>';
+
+      // Group entries by entrance (numeric entrances render full house 1..maxEntrance)
+      const numericMap = new Map();
+      const extraEntrances = [];
+      let maxNumeric = 0;
+
+      entries.forEach((e) => {
+        const rawEn = String(e.entrance || '').trim();
+        const parsed = /^\d+$/.test(rawEn) ? parseInt(rawEn, 10) : NaN;
+        if (Number.isFinite(parsed) && parsed > 0 && parsed <= 24) {
+          if (parsed > maxNumeric) maxNumeric = parsed;
+          if (!numericMap.has(parsed)) numericMap.set(parsed, []);
+          numericMap.get(parsed).push(e);
+        } else {
+          const key = rawEn || '—';
+          let group = extraEntrances.find((g) => g.label === key);
+          if (!group) {
+            group = { label: key, entries: [] };
+            extraEntrances.push(group);
+          }
+          group.entries.push(e);
         }
       });
-      html += '</div>';
-      return html;
+
+      const columns = [];
+      for (let i = 1; i <= maxNumeric; i++) {
+        columns.push({
+          label: String(i),
+          entries: numericMap.get(i) || [],
+        });
+      }
+      extraEntrances.forEach((g) => columns.push(g));
+
+      const tkdBoxSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><circle cx="8" cy="16.5" r="1" fill="currentColor"/><circle cx="12" cy="16.5" r="1" fill="currentColor"/></svg>';
+
+      const renderTkdBoxes = (list) => list.map((e) => {
+        const tkdText = escapeHtml(String(e.tkd || 'ТКД').trim() || 'ТКД');
+        const placeText = String(e.place || '').trim();
+        return `<div class="house-tkd-box" title="${escapeHtml(placeText || tkdText)}">${tkdBoxSvg}<span>${tkdText}</span></div>`;
+      }).join('');
+
+      let maxRoofCount = 1;
+      const preparedCols = columns.map((col) => {
+        const roofEntries = col.entries.filter((e) => classifyTkdPlacement(e.place) === 'roof');
+        const midEntries = col.entries.filter((e) => classifyTkdPlacement(e.place) === 'mid');
+        const basementEntries = col.entries.filter((e) => classifyTkdPlacement(e.place) === 'basement');
+        if (roofEntries.length > maxRoofCount) maxRoofCount = roofEntries.length;
+        return { ...col, roofEntries, midEntries, basementEntries };
+      });
+      const roofMinHeightPx = maxRoofCount > 1 ? maxRoofCount * 27 + 6 : 30;
+
+      const colsHtml = preparedCols.map((col) => {
+        const hasTkd = col.entries.length > 0;
+        const { roofEntries, midEntries, basementEntries } = col;
+
+        const uniquePlaces = [];
+        const seenBundleIds = new Set();
+        const uniquePills = [];
+        col.entries.forEach((e) => {
+          const place = String(e.place || '').trim();
+          if (place && !uniquePlaces.includes(place)) uniquePlaces.push(place);
+          const tkdCode = String(e.tkd || '').trim();
+          const bundleInfo = findBundleForTkdCode(tkdCode);
+          if (bundleInfo && bundleInfo.bundleId && !seenBundleIds.has(bundleInfo.bundleId)) {
+            seenBundleIds.add(bundleInfo.bundleId);
+            uniquePills.push(buildTkdBundlePillHtml(bundleInfo));
+          }
+        });
+
+        const footerItems = `
+          <div class="house-col__tkd-meta">
+            ${uniquePlaces.length ? `<span class="house-col__place" title="${escapeHtml(uniquePlaces.join(' · '))}">${escapeHtml(uniquePlaces.join(' · '))}</span>` : ''}
+            ${uniquePills.join('')}
+          </div>
+        `;
+
+        return `
+          <div class="house-col ${hasTkd ? 'house-col--active' : 'house-col--empty'}">
+            <div class="house-col__roof">
+              ${roofEntries.length ? renderTkdBoxes(roofEntries) : ''}
+            </div>
+            <div class="house-col__eave"></div>
+            <div class="house-col__facade">
+              <div class="house-col__windows">
+                <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
+                <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
+                <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
+              </div>
+              ${midEntries.length ? `<div class="house-col__mid-tkd">${renderTkdBoxes(midEntries)}</div>` : ''}
+              <div class="house-col__door-row">
+                <span class="house-col__door" title="Під'їзд ${escapeHtml(col.label)}">
+                  <span class="house-col__door-num">${escapeHtml(col.label)}</span>
+                </span>
+              </div>
+            </div>
+            ${basementEntries.length ? `<div class="house-col__basement">${renderTkdBoxes(basementEntries)}</div>` : ''}
+            <div class="house-col__footer">
+              <div class="house-col__entr-label">Пд. ${escapeHtml(col.label)}</div>
+              ${hasTkd ? footerItems : '<span class="house-col__empty-dash">—</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="house-schema-wrap">
+          <div class="house-schema" style="--house-roof-h: ${roofMinHeightPx}px;">${colsHtml}</div>
+        </div>
+      `;
     }
 
    function extractAccessPhoneTel(text) {
@@ -1154,7 +1251,7 @@ function getAccessAuditLogItems() {
 
       Object.keys(zoneAccessData || {}).forEach((zoneNum) => {
         const addresses = Array.isArray(zoneAccessData[zoneNum]) ? zoneAccessData[zoneNum] : [];
-        addresses.forEach((addr) => {
+        addresses.forEach((addr, addressIdx) => {
           const audit = normalizeAuditInfo(addr && addr.audit);
           const hasAudit = audit.scope === ACCESS_AUDIT_SCOPE && Boolean(
             audit.createdAt ||
@@ -1168,9 +1265,15 @@ function getAccessAuditLogItems() {
           }
 
           const timestamp = audit.updatedAt || audit.createdAt || 0;
+          const accessItems = getAddressAccessItems(addr);
+          const tkdEntries = getDisplayTkdEntries(addr);
 
           items.push({
             zoneNum: String(zoneNum),
+            addressIdx,
+            address: String((addr && addr.address) || '').trim(),
+            accessItems,
+            tkdEntries,
             infoText: buildAccessAuditInfoText(zoneNum, addr),
             createdBy: audit.createdBy || 'Неизвестно',
             createdAt: audit.createdAt,
@@ -1206,17 +1309,62 @@ function getAccessAuditLogItems() {
      }
 
      listEl.innerHTML = items.map((item) => {
-       const userText = item.updatedAt && item.updatedAt !== item.createdAt
-         ? `${item.createdBy} (обновил: ${item.updatedBy || item.createdBy}, ${formatAuditTimestamp(item.updatedAt)})`
-         : `${item.createdBy} (${formatAuditTimestamp(item.createdAt)})`;
+       const isUpdated = Boolean(item.updatedAt && item.updatedAt !== item.createdAt);
+       const authorName = isUpdated ? (item.updatedBy || item.createdBy) : item.createdBy;
+       const timeLabel = formatAuditTimestamp(isUpdated ? item.updatedAt : item.createdAt);
+       const actionNote = isUpdated ? `обн. · ${timeLabel}` : timeLabel;
+
+       const formattedStreet = item.address ? formatAddress(item.address) : 'Без адреса';
+       const codeText = (item.accessItems || []).join(' · ');
+       const codeHtml = codeText
+         ? `<span class="access-search-item__code"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>${escapeHtml(codeText)}</span></span>`
+         : '';
+       const tkds = (item.tkdEntries || []).map((e) => String((e && e.tkd) || '').trim()).filter(Boolean);
+       const tkdHtml = tkds.slice(0, 3).map((t) => `<span class="access-search-item__tkd">${escapeHtml(t)}</span>`).join('')
+         + (tkds.length > 3 ? `<span class="access-search-item__tkd">+${tkds.length - 3}</span>` : '');
 
        return `
-         <div class="access-admin-log__row">
-           <div class="access-admin-log__col access-admin-log__col--info"><span class="access-admin-log__mobile-label">Запись</span>${escapeHtml(item.infoText)}</div>
-           <div class="access-admin-log__col access-admin-log__col--user"><span class="access-admin-log__mobile-label">Сотрудник</span>${escapeHtml(userText)}</div>
+         <div class="access-admin-log__row access-admin-log__row--clickable" data-zone="${escapeHtml(item.zoneNum)}" data-address-idx="${item.addressIdx}" role="button" tabindex="0" title="Открыть в Зоне ${escapeHtml(item.zoneNum)}">
+           <div class="access-admin-log__col access-admin-log__col--info">
+             <div class="access-admin-log__title-row">
+               <span class="access-search-item__zone">Зона ${escapeHtml(item.zoneNum)}</span>
+               <span class="access-admin-log__street">${escapeHtml(formattedStreet)}</span>
+             </div>
+             ${(codeHtml || tkdHtml) ? `<div class="access-admin-log__chips">${codeHtml}${tkdHtml}</div>` : ''}
+           </div>
+           <div class="access-admin-log__col access-admin-log__col--user">
+             <span class="access-admin-log__author">${escapeHtml(authorName)}</span>
+             <span class="access-admin-log__date">${escapeHtml(actionNote)}</span>
+           </div>
          </div>
        `;
      }).join('');
+
+     listEl.querySelectorAll('.access-admin-log__row--clickable').forEach((row) => {
+       const openRow = () => {
+         const zNum = parseInt(row.dataset.zone, 10);
+         const aIdx = parseInt(row.dataset.addressIdx, 10);
+         if (!Number.isFinite(zNum)) return;
+         currentZoneNum = zNum;
+         showZoneAccessView();
+         if (Number.isFinite(aIdx)) {
+           requestAnimationFrame(() => {
+             const targetCard = document.querySelector(`#zone-addresses .address-card[data-idx="${aIdx}"]`);
+             if (targetCard) {
+               targetCard.classList.add('expanded');
+               targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+             }
+           });
+         }
+       };
+       row.addEventListener('click', openRow);
+       row.addEventListener('keydown', (e) => {
+         if (e.key === 'Enter' || e.key === ' ') {
+           e.preventDefault();
+           openRow();
+         }
+       });
+     });
    }
 
   function updateAccessAdminLogVisibility(forceVisible = null) {
@@ -1850,6 +1998,8 @@ function showValidationErrors(errors, options = {}) {
     const addressListEl = document.getElementById('zone-addresses');
     const fabBtnInZone = document.getElementById('btn-add-address-in-zone');
 
+     const zoneModalCard = zoneModal ? zoneModal.querySelector('.zone-modal') : null;
+     if (zoneModalCard) zoneModalCard.classList.remove('zone-modal--compact');
      if (editForm) editForm.style.display = 'none';
      if (addressListEl) addressListEl.style.display = 'block';
      if (zoneModal) zoneModal.style.display = 'flex';
@@ -1861,6 +2011,8 @@ function showValidationErrors(errors, options = {}) {
   }
 
    function showZoneAccessEdit(addNew = false, editIdx = -1) {
+     const zoneModalCard = document.querySelector('#zone-access-modal .zone-modal');
+     if (zoneModalCard) zoneModalCard.classList.toggle('zone-modal--compact', Boolean(addNew));
   setTimeout(() => {
     window.autoResizeInput(document.getElementById('access-form-address'));
     window.autoResizeInput(document.getElementById('access-form-code'));
@@ -4729,7 +4881,6 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       if (modalAddCode) modalAddCode.value = '';
       if (modalAddTkdContainer) modalAddTkdContainer.innerHTML = '';
       addAddressModal.style.display = 'flex';
-      if (modalAddAddress) modalAddAddress.focus();
     });
   }
 
