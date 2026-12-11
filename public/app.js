@@ -286,6 +286,18 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
     }
   }
 
+  function updateZoneButtonCounts() {
+    document.querySelectorAll('.zone-btn[data-zone]').forEach((btn) => {
+      const zNum = btn.dataset.zone;
+      const count = Array.isArray(zoneAccessData[zNum]) ? zoneAccessData[zNum].length : 0;
+      const countEl = btn.querySelector('.zone-btn__count');
+      if (countEl) {
+        countEl.textContent = String(count);
+      }
+      btn.classList.toggle('zone-btn--empty', count === 0);
+    });
+  }
+
   async function loadZoneAccessDataFromServer() {
     if (!authToken) {
       return;
@@ -305,6 +317,7 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       Object.assign(zoneAccessData, data || {});
       localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
       console.log('Zone access data loaded from server:', zoneAccessData);
+      updateZoneButtonCounts();
       if (bundleSearchQuery && bundleSearchQuery.trim()) {
         renderBundleSelect();
       }
@@ -314,6 +327,7 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
   }
 
   function saveZoneAccessData() {
+    updateZoneButtonCounts();
     try {
       localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
       console.log('Zone access data saved to localStorage');
@@ -994,16 +1008,44 @@ document.addEventListener('DOMContentLoaded', () => {
       return html;
     }
 
+   function extractAccessPhoneTel(text) {
+     const raw = String(text || '');
+     const match = raw.match(/(?:\+?38\s*)?(?:\(?0?\d{2}\)?[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2})|(?:\+\d[\d\s()-]{8,}\d)|(?:\b\d{9,12}\b)/);
+     if (!match) return '';
+     const cleaned = match[0].replace(/[^\d+]/g, '');
+     const digits = cleaned.replace(/\D/g, '');
+     if (digits.length < 9 || digits.length > 13) return '';
+     if (cleaned.startsWith('+')) return cleaned;
+     if (digits.length === 9) return `+380${digits}`;
+     if (digits.length === 10 && digits.startsWith('0')) return `+38${digits}`;
+     if (digits.length === 12 && digits.startsWith('380')) return `+${digits}`;
+     return digits;
+   }
+
    function buildAddressCardAccessHtml(addr) {
      const accessItems = getAddressAccessItems(addr);
      if (!accessItems.length) return '';
 
-     return accessItems.map((item) => `
-       <div class="address-card__access-item address-card__phone" data-code="${escapeHtml(item)}">
-         <span class="address-card__access-icon">🔑</span>
-         <span class="address-card__access-text">${escapeHtml(item)}</span>
-       </div>
-     `).join('');
+     const phoneSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+     const keySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>';
+
+     return accessItems.map((item) => {
+       const tel = extractAccessPhoneTel(item);
+       if (tel) {
+         return `
+           <a class="address-card__access-item address-card__access-item--phone" href="tel:${escapeHtml(tel)}" title="Позвонить: ${escapeHtml(item)}">
+             <span class="address-card__access-icon">${phoneSvg}</span>
+             <span class="address-card__access-text">${escapeHtml(item)}</span>
+           </a>
+         `;
+       }
+       return `
+         <button type="button" class="address-card__access-item address-card__access-item--code" data-code="${escapeHtml(item)}" title="Скопировать">
+           <span class="address-card__access-icon">${keySvg}</span>
+           <span class="address-card__access-text">${escapeHtml(item)}</span>
+         </button>
+       `;
+     }).join('');
    }
 
    function getCurrentAuditActor() {
@@ -1170,8 +1212,8 @@ function getAccessAuditLogItems() {
 
        return `
          <div class="access-admin-log__row">
-           <div class="access-admin-log__col access-admin-log__col--info">${escapeHtml(item.infoText)}</div>
-           <div class="access-admin-log__col access-admin-log__col--user">${escapeHtml(userText)}</div>
+           <div class="access-admin-log__col access-admin-log__col--info"><span class="access-admin-log__mobile-label">Запись</span>${escapeHtml(item.infoText)}</div>
+           <div class="access-admin-log__col access-admin-log__col--user"><span class="access-admin-log__mobile-label">Сотрудник</span>${escapeHtml(userText)}</div>
          </div>
        `;
      }).join('');
@@ -1186,7 +1228,6 @@ function getAccessAuditLogItems() {
        accessAdminLogOpen = false;
        wrapperEl.hidden = true;
        toggleBtn.classList.remove('active');
-       toggleBtn.textContent = 'Список';
        return;
      }
 
@@ -1197,7 +1238,6 @@ function getAccessAuditLogItems() {
      accessAdminLogOpen = shouldShow;
      wrapperEl.hidden = !shouldShow;
      toggleBtn.classList.toggle('active', shouldShow);
-     toggleBtn.textContent = 'Список';
    }
 
    function createTkdFormRowEl(entry, showLabels = true) {
@@ -1207,28 +1247,29 @@ function getAccessAuditLogItems() {
      const en = escapeHtml(String(entry.entrance ?? ''));
      const tkd = escapeHtml(String(entry.tkd ?? ''));
      const pl = escapeHtml(String(entry.place ?? ''));
-     const entranceLabel = showLabels ? '<label class="tkd-form-label">Подъезд</label>' : '';
-     const tkdLabel = showLabels ? '<label class="tkd-form-label">Номер ТКД</label>' : '';
-     const placeLabel = showLabels ? '<label class="tkd-form-label">Расположение</label>' : '';
      row.innerHTML = `
        <div class="tkd-form-cell">
-         ${entranceLabel}
+         <label class="tkd-form-label">Подъезд</label>
          <input type="text" class="zone-input tkd-form-entrance" placeholder="1" value="${en}" />
        </div>
        <div class="tkd-form-cell">
-         ${tkdLabel}
+         <label class="tkd-form-label">Номер ТКД</label>
          <input type="text" class="zone-input tkd-form-tkd" placeholder="1_1031" value="${tkd}" />
        </div>
        <div class="tkd-form-cell">
-         ${placeLabel}
+         <label class="tkd-form-label">Расположение</label>
          <input type="text" class="zone-input tkd-form-place" placeholder="Техповерх" value="${pl}" />
        </div>
-       <button type="button" class="btn-tkd-row-remove" title="Убрать строку">×</button>
+       <button type="button" class="btn-tkd-row-remove" title="Убрать строку" aria-label="Убрать строку">&times;</button>
      `;
-     row.querySelector('.btn-tkd-row-remove').addEventListener('click', () => {
+     row.querySelector('.btn-tkd-row-remove').addEventListener('click', (e) => {
+       e.stopPropagation();
        const parent = row.parentNode;
-       if (parent && parent.querySelectorAll('.tkd-form-row').length > 1) {
+       if (!parent) return;
+       if (parent.id === 'modal-add-tkd-container' || parent.querySelectorAll('.tkd-form-row').length > 1) {
          row.remove();
+       } else {
+         row.querySelectorAll('input').forEach((inp) => { inp.value = ''; inp.classList.remove('input-error'); });
        }
      });
      return row;
@@ -1240,8 +1281,8 @@ function getAccessAuditLogItems() {
      list.forEach((e, idx) => container.appendChild(createTkdFormRowEl(e, idx === 0)));
    }
 
-   function validateTkdForm() {
-     const container = document.getElementById('tkd-entries-container');
+   function validateTkdForm(containerEl = null) {
+     const container = containerEl || document.getElementById('tkd-entries-container');
      if (!container) return { valid: true, errors: [] };
 
      const rows = container.querySelectorAll('.tkd-form-row');
@@ -1290,8 +1331,8 @@ function getAccessAuditLogItems() {
      };
    }
 
-   function collectTkdEntriesFromForm() {
-     const container = document.getElementById('tkd-entries-container');
+   function collectTkdEntriesFromForm(containerEl = null) {
+     const container = containerEl || document.getElementById('tkd-entries-container');
      if (!container) return [];
      const rows = container.querySelectorAll('.tkd-form-row');
      const out = [];
@@ -1657,7 +1698,13 @@ function showValidationErrors(errors, options = {}) {
      const addresses = zoneAccessData[currentZoneNum] || [];
     
     const titleEl = document.getElementById('zone-access-title');
-    if (titleEl) titleEl.textContent = getZoneDisplayName(currentZoneNum);
+    if (titleEl) {
+      const cleanZoneTitle = String(getZoneDisplayName(currentZoneNum) || '')
+        .replace(/^[^\p{L}\p{N}]+/u, '')
+        .replace(/\s*->\s*/g, ' · ')
+        .trim();
+      titleEl.textContent = cleanZoneTitle || `Зона ${currentZoneNum}`;
+    }
     
     const addressesEl = document.getElementById('zone-addresses');
     
@@ -1665,12 +1712,18 @@ function showValidationErrors(errors, options = {}) {
       if (addresses.length === 0) {
         addressesEl.innerHTML = `
           <div class="zone-empty">
-            <div class="zone-empty-icon">🏠</div>
+            <div class="zone-empty-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
             <div class="zone-empty-text">Пока ничего нет</div>
-            <div class="zone-empty-hint">Нажми "Добавить адрес"</div>
+            <div class="zone-empty-hint">Нажми «+», чтобы добавить первый адрес</div>
           </div>
         `;
       } else {
+        const pinSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+        const editSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+        const deleteSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+        const mapSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>';
+        const chevronSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+
         addressesEl.innerHTML = addresses.map((addr, idx) => {
           const accessHtml = buildAddressCardAccessHtml(addr);
 
@@ -1679,15 +1732,15 @@ function showValidationErrors(errors, options = {}) {
             <div class="address-card__header">
               <div class="address-card__info">
                 <span class="address-card__index">${idx + 1}.</span>
-                <span class="address-card__pin">📌</span>
+                <span class="address-card__pin">${pinSvg}</span>
                 <span class="address-card__street">${escapeHtml(formatAddress(addr.address))}</span>
               </div>
               ${accessHtml ? `<div class="address-card__access">${accessHtml}</div>` : ''}
               <div class="address-card__actions">
-                <button class="address-card__edit-btn" data-edit-idx="${idx}" title="Редактировать">✎</button>
-                <button class="address-card__delete-btn" data-delete-idx="${idx}" title="Удалить">🗑</button>
-                <button class="address-card__map-btn-accent" title="Прокласти маршрут" style="display:inline-flex; align-items:center; justify-content:center; color: #6ee7b7;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg></button>
-                <button class="address-card__expand-btn" data-expand="${idx}" title="Подробнее">▲</button>
+                <button type="button" class="address-card__edit-btn" data-edit-idx="${idx}" title="Редактировать" aria-label="Редактировать">${editSvg}</button>
+                <button type="button" class="address-card__delete-btn" data-delete-idx="${idx}" title="Удалить" aria-label="Удалить">${deleteSvg}</button>
+                <button type="button" class="address-card__map-btn-accent" title="Открыть на карте" aria-label="Открыть на карте">${mapSvg}</button>
+                <button type="button" class="address-card__expand-btn" data-expand="${idx}" title="Подробнее" aria-label="Подробнее">${chevronSvg}</button>
               </div>
              </div>
              <div class="address-card__details">
@@ -1711,6 +1764,14 @@ function showValidationErrors(errors, options = {}) {
           });
         });
 
+        addressesEl.querySelectorAll('.address-card__header').forEach(header => {
+          header.addEventListener('click', (e) => {
+            if (e.target.closest('button, a')) return;
+            const card = header.closest('.address-card');
+            if (card) card.classList.toggle('expanded');
+          });
+        });
+
         addressesEl.querySelectorAll('.address-card__expand-btn').forEach(btn => {
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1718,67 +1779,46 @@ function showValidationErrors(errors, options = {}) {
             const card = addressesEl.querySelector(`.address-card[data-idx="${idx}"]`);
             if (card) {
               card.classList.toggle('expanded');
-              btn.classList.toggle('collapsed');
             }
           });
         });
 
-        addressesEl.querySelectorAll('.address-card__phone').forEach(el => {
+        addressesEl.querySelectorAll('.address-card__access-item--phone').forEach(link => {
+          link.addEventListener('click', (e) => {
+            e.stopPropagation();
+          });
+        });
+
+        addressesEl.querySelectorAll('.address-card__access-item--code').forEach(el => {
           el.addEventListener('click', (e) => {
             e.stopPropagation();
             const code = el.dataset.code;
             if (!code) return;
 
-            // Проверяем, является ли код телефонным номером
-            const phoneMatch = code.match(/(?:\+?\d[\d\s()-]{7,}\d)|(?:\b\d{9,}\b)/);
-            const phoneNumber = phoneMatch ? phoneMatch[0].replace(/[^\d+]/g, '') : '';
-            const digitsOnly = phoneNumber.replace(/\D/g, '');
-            const isPhone = digitsOnly.length >= 9;
+            const fallbackCopy = (text) => {
+              const textArea = document.createElement('textarea');
+              textArea.value = text;
+              textArea.style.position = 'fixed';
+              textArea.style.top = '0';
+              textArea.style.left = '0';
+              textArea.style.opacity = '0';
+              document.body.appendChild(textArea);
+              textArea.select();
+              try {
+                document.execCommand('copy');
+                showToast(`Скопировано: ${text}`, 'success');
+              } catch (err) {
+                showToast('Не удалось скопировать', 'info');
+              }
+              document.body.removeChild(textArea);
+            };
 
-            if (isPhone) {
-              // Если это телефон, предлагаем позвонить
-              showCustomConfirm(`Позвонить по номеру <strong style="color: #38bdf8;">${code}</strong>?`, () => {
-                window.location.href = `tel:${phoneNumber}`;
-              });
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(code)
+                .then(() => showToast(`Скопировано: ${code}`, 'success'))
+                .catch(() => fallbackCopy(code));
             } else {
-              // Иначе копируем в буфер обмена
-              const copyToClipboard = (text) => {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                  navigator.clipboard.writeText(text).then(() => {
-                    showToast(`Код "${text}" скопирован`);
-                  }).catch(() => {
-                    fallbackCopyTextToClipboard(text);
-                  });
-                } else {
-                  fallbackCopyTextToClipboard(text);
-                }
-              };
-
-              const fallbackCopyTextToClipboard = (text) => {
-                const textArea = document.createElement('textarea');
-                textArea.value = text;
-                textArea.style.position = 'fixed';
-                textArea.style.top = '0';
-                textArea.style.left = '0';
-                textArea.style.width = '2em';
-                textArea.style.height = '2em';
-                textArea.style.padding = '0';
-                textArea.style.border = 'none';
-                textArea.style.outline = 'none';
-                textArea.style.boxShadow = 'none';
-                textArea.style.background = 'transparent';
-                document.body.appendChild(textArea);
-                textArea.select();
-                try {
-                  document.execCommand('copy');
-                  showToast(`Код "${text}" скопирован`);
-                } catch (err) {
-                  showToast('Не удалось скопировать код');
-                }
-                document.body.removeChild(textArea);
-              };
-
-              copyToClipboard(code);
+              fallbackCopy(code);
             }
           });
         });
@@ -1892,14 +1932,16 @@ if (editFormEl) editFormEl.style.display = 'flex';
 
    const btnCancelEdit = document.getElementById('btn-cancel-edit');
    if (btnCancelEdit) {
-     btnCancelEdit.addEventListener('click', () => {
+     btnCancelEdit.addEventListener('click', (e) => {
+       e.stopPropagation();
        showZoneAccessView();
      });
    }
 
    const btnAddTkdRow = document.getElementById('btn-add-tkd-row');
    if (btnAddTkdRow) {
-     btnAddTkdRow.addEventListener('click', () => {
+     btnAddTkdRow.addEventListener('click', (e) => {
+       e.stopPropagation();
        const container = document.getElementById('tkd-entries-container');
        if (container) container.appendChild(createTkdFormRowEl({}, false));
      });
@@ -4409,50 +4451,75 @@ saveZoneAccessData();
     const rawQuery = accessAddressSearchQuery.trim();
     if (!rawQuery) return results;
 
+    const qLower = rawQuery.toLowerCase();
+    const qCompact = qLower.replace(/\s+/g, '');
+    const isTkdQuery = /^\d+[_-]\d*$/.test(qCompact);
+    const normQuery = normalizeCyrillicForKeys(rawQuery);
+    const queryTokens = normQuery.split(/\s+/).filter(Boolean);
     const fuzzy = window.FuzzySearch;
-    const scoreFn = fuzzy && typeof fuzzy.matchScore === 'function'
-      ? fuzzy.matchScore
-      : function (q, t) {
-        if (!q || !t) return -1;
-        return String(t).toLowerCase().includes(String(q).toLowerCase()) ? 0 : -1;
-      };
 
-    Object.keys(zoneAccessData).forEach(zoneNum => {
+    Object.keys(zoneAccessData).forEach((zoneNum) => {
       const addresses = zoneAccessData[zoneNum] || [];
       addresses.forEach((addr, addressIdx) => {
-        const fullAddress = addr.address || '';
+        const fullAddress = String(addr.address || '').trim();
+        const accessItems = getAddressAccessItems(addr);
+        const codeStr = accessItems.join(' · ');
+        const tkdEntries = Array.isArray(addr.tkdEntries) ? addr.tkdEntries : [];
 
-        // Ищем только в названии улицы (адрес) — это ЕДИНСТВЕННЫЙ источник результатов
-        const addressScore = scoreFn(rawQuery, fullAddress);
-        if (addressScore < 0) return;
+        let score = -1;
+        let matchType = 'address';
 
-        if (addr.tkdEntries && addr.tkdEntries.length > 0) {
-          addr.tkdEntries.forEach((tkdEntry, tkdIdx) => {
-            const tkdNumber = String(tkdEntry.tkd || '').trim();
-            const entrance = String(tkdEntry.entrance || '').trim();
-            const place = String(tkdEntry.place || '').trim();
-
-            results.push({
-              zoneNum,
-              zoneName: getZoneDisplayName(zoneNum),
-              address: addr.address,
-              addressIdx: addressIdx,
-              tkdEntry: { tkd: tkdNumber, entrance, place, tkdIdx },
-              matchType: 'address',
-              score: addressScore
-            });
-          });
-        } else {
-          results.push({
-            zoneNum,
-            zoneName: getZoneDisplayName(zoneNum),
-            address: addr.address,
-            addressIdx: addressIdx,
-            tkdEntry: null,
-            matchType: 'address',
-            score: addressScore
-          });
+        if (!isTkdQuery) {
+          if (fuzzy && typeof fuzzy.matchScore === 'function') {
+            const fs = fuzzy.matchScore(rawQuery, fullAddress);
+            if (fs >= 0) score = fs;
+          }
+          if (score < 0 && fullAddress) {
+            const addrTokens = normalizeCyrillicForKeys(fullAddress).split(/\s+/).filter(Boolean);
+            if (queryTokens.length && queryTokens.every((qt) => addressTokenMatches(qt, addrTokens))) {
+              score = fullAddress.toLowerCase().includes(qLower) ? 1 : 5;
+            }
+          }
         }
+
+        if (score < 0 && tkdEntries.length) {
+          const tkdHit = tkdEntries.some((entry) => {
+            const tkdVal = String((entry && entry.tkd) || '').toLowerCase().replace(/\s+/g, '');
+            return tkdVal && (tkdVal.includes(qCompact) || tkdVal.replace(/[_-]/g, '').includes(qCompact.replace(/[_-]/g, '')));
+          });
+          if (tkdHit) {
+            score = 2;
+            matchType = 'tkd';
+          }
+        }
+
+        if (score < 0 && accessItems.length) {
+          const qDigits = qLower.replace(/\D/g, '');
+          const accessHit = accessItems.some((itemText) => {
+            const low = itemText.toLowerCase();
+            if (low.includes(qLower)) return true;
+            if (qDigits.length >= 4 && low.replace(/\D/g, '').includes(qDigits)) return true;
+            if (normQuery.length >= 2 && normalizeCyrillicForKeys(itemText).includes(normQuery)) return true;
+            return false;
+          });
+          if (accessHit) {
+            score = 8;
+            matchType = 'code';
+          }
+        }
+
+        if (score < 0) return;
+
+        results.push({
+          zoneNum,
+          zoneName: getZoneDisplayName(zoneNum),
+          address: fullAddress,
+          addressIdx,
+          code: codeStr,
+          tkdEntries,
+          matchType,
+          score,
+        });
       });
     });
 
@@ -4469,127 +4536,72 @@ saveZoneAccessData();
 
     if (!list.length) {
       accessAddressSearchResults.innerHTML = '<p class="search-no-results">Ничего не найдено</p>';
-      accessAddressSearchResults.style.display = list.length ? 'none' : '';
+      accessAddressSearchResults.style.display = '';
       return;
     }
 
-    // Group results by zone and address index
-    const grouped = {};
-    list.forEach(item => {
-      const key = `${item.zoneNum}_${item.addressIdx}`;
-      if (!grouped[key]) {
-        grouped[key] = {
-          zoneNum: item.zoneNum,
-          zoneName: item.zoneName,
-          addressIdx: item.addressIdx,
-          tkdEntries: []
-        };
-      }
-      if (item.tkdEntry) {
-        grouped[key].tkdEntries.push(item.tkdEntry);
-      }
-    });
-
-    // Render grouped results with the same card layout as inside a zone
-    Object.values(grouped).forEach(item => {
+    list.forEach((item) => {
       const zoneNum = item.zoneNum;
-      const addresses = zoneAccessData[zoneNum] || [];
-      const addr = addresses[item.addressIdx] || {};
-      const accessHtml = buildAddressCardAccessHtml(addr);
+      const formattedAddr = formatAddress(item.address);
+      const tkds = (item.tkdEntries || []).map((e) => String((e && e.tkd) || '').trim()).filter(Boolean);
+      const visibleTkds = tkds.slice(0, 4);
+      const extraTkds = tkds.length > 4 ? tkds.length - 4 : 0;
 
       const el = document.createElement('div');
-      el.className = 'address-card search-result-address-card';
-      el.style.cursor = 'pointer';
+      el.className = 'access-search-item';
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+
+      const tkdPillsHtml = visibleTkds.map((t) => `<span class="access-search-item__tkd">${escapeHtml(t)}</span>`).join('')
+        + (extraTkds > 0 ? `<span class="access-search-item__tkd">+${extraTkds}</span>` : '');
+      const codeHtml = item.code
+        ? `<span class="access-search-item__code"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>${escapeHtml(item.code)}</span></span>`
+        : '';
 
       el.innerHTML = `
-        <div class="address-card__header">
-          <div class="address-card__info">
-            <span class="address-card__pin">📌</span>
-            <span class="address-card__street">${escapeHtml(formatAddress(addr.address))}</span>
-            <span class="address-card__zone-label" style="font-size: 0.85em; color: #666; margin-left: 0.5em;">${escapeHtml(item.zoneName)}</span><button class="address-card__map-btn-accent" style="background:none; border:none; padding:0; margin-left: 8px; color: #6ee7b7; cursor: pointer;" title="Прокласти маршрут"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg></button>
+        <div class="access-search-item__top">
+          <div class="access-search-item__left">
+            <span class="access-search-item__pin"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+            <span class="access-search-item__street">${escapeHtml(formattedAddr)}</span>
           </div>
-          ${accessHtml ? `<div class="address-card__access">${accessHtml}</div>` : ''}
+          <div class="access-search-item__right">
+            <span class="access-search-item__zone">Зона ${escapeHtml(zoneNum)}</span>
+            <button type="button" class="access-search-item__map" title="Открыть на карте" aria-label="Открыть на карте"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></button>
+          </div>
         </div>
-        <div class="address-card__details" style="display: block;">
-          ${buildAddressCardTkdDetails(addr)}
-        </div>
+        ${(codeHtml || tkdPillsHtml) ? `<div class="access-search-item__meta">${codeHtml}${tkdPillsHtml}</div>` : ''}
       `;
+
+      const mapBtn = el.querySelector('.access-search-item__map');
+      if (mapBtn) {
+        mapBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (formattedAddr) openAddressMap(formattedAddr);
+        });
+      }
+
+      const openTargetAddress = () => {
+        currentZoneNum = parseInt(zoneNum, 10);
+        showZoneAccessView();
+        requestAnimationFrame(() => {
+          const targetCard = document.querySelector(`#zone-addresses .address-card[data-idx="${item.addressIdx}"]`);
+          if (targetCard) {
+            targetCard.classList.add('expanded');
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+      };
+
+      el.addEventListener('click', openTargetAddress);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openTargetAddress();
+        }
+      });
 
       accessAddressSearchResults.appendChild(el);
     });
-
-
-accessAddressSearchResults.querySelectorAll('.address-card__map-btn-accent').forEach(btn => {
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const card = btn.closest('.address-card');
-    const streetSpan = card ? card.querySelector('.address-card__street') : null;
-    const address = streetSpan ? streetSpan.textContent.trim() : null;
-    if (address) {
-      openAddressMap(address);
-    }
-  });
-});
-
-accessAddressSearchResults.querySelectorAll('.address-card__phone').forEach(el => {
-          el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const code = el.dataset.code;
-            if (!code) return;
-
-            // Проверяем, является ли код телефонным номером
-            const phoneMatch = code.match(/(?:\+?\d[\d\s()-]{7,}\d)|(?:\b\d{9,}\b)/);
-            const phoneNumber = phoneMatch ? phoneMatch[0].replace(/[^\d+]/g, '') : '';
-            const digitsOnly = phoneNumber.replace(/\D/g, '');
-            const isPhone = digitsOnly.length >= 9;
-
-            if (isPhone) {
-              // Если это телефон, предлагаем позвонить
-              showCustomConfirm(`Позвонить по номеру <strong style="color: #38bdf8;">${code}</strong>?`, () => {
-                window.location.href = `tel:${phoneNumber}`;
-              });
-            } else {
-              // Иначе копируем в буфер обмена
-              const copyToClipboard = (text) => {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                  navigator.clipboard.writeText(text).then(() => {
-                    showToast(`Код "${text}" скопирован`);
-                  }).catch(() => {
-                    fallbackCopyTextToClipboard(text);
-                  });
-                } else {
-                  fallbackCopyTextToClipboard(text);
-                }
-              };
-
-              const fallbackCopyTextToClipboard = (text) => {
-                const textArea = document.createElement('textarea');
-                textArea.value = text;
-                textArea.style.position = 'fixed';
-                textArea.style.top = '0';
-                textArea.style.left = '0';
-                textArea.style.width = '2em';
-                textArea.style.height = '2em';
-                textArea.style.padding = '0';
-                textArea.style.border = 'none';
-                textArea.style.outline = 'none';
-                textArea.style.boxShadow = 'none';
-                textArea.style.background = 'transparent';
-                document.body.appendChild(textArea);
-                textArea.select();
-                try {
-                  document.execCommand('copy');
-                  showToast(`Код "${text}" скопирован`);
-                } catch (err) {
-                  showToast('Не удалось скопировать код');
-                }
-                document.body.removeChild(textArea);
-              };
-
-              copyToClipboard(code);
-            }
-        });
-      });
 
     accessAddressSearchResults.style.display = '';
   }
@@ -4700,13 +4712,24 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
   // Initialize modal zone select
   populateModalZoneSelect();
 
+  const modalAddTkdContainer = document.getElementById('modal-add-tkd-container');
+  const btnModalAddTkdRow = document.getElementById('btn-modal-add-tkd-row');
+  if (btnModalAddTkdRow && modalAddTkdContainer) {
+    btnModalAddTkdRow.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isFirst = modalAddTkdContainer.querySelectorAll('.tkd-form-row').length === 0;
+      modalAddTkdContainer.appendChild(createTkdFormRowEl({}, isFirst));
+    });
+  }
+
   if (btnAddAddressAllZones) {
     btnAddAddressAllZones.addEventListener('click', () => {
-      modalAddZone.value = '';
-      modalAddAddress.value = '';
-      modalAddCode.value = '';
-      addAddressModal.style.display = '';
-      if (modalAddZone) modalAddZone.focus();
+      if (modalAddZone) modalAddZone.value = '1';
+      if (modalAddAddress) modalAddAddress.value = '';
+      if (modalAddCode) modalAddCode.value = '';
+      if (modalAddTkdContainer) modalAddTkdContainer.innerHTML = '';
+      addAddressModal.style.display = 'flex';
+      if (modalAddAddress) modalAddAddress.focus();
     });
   }
 
@@ -4718,7 +4741,6 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
   }
 
   if (toggleAccessAdminLogBtn) {
-    toggleAccessAdminLogBtn.textContent = 'Список';
     toggleAccessAdminLogBtn.addEventListener('click', () => {
       renderAccessAdminLog();
       updateAccessAdminLogVisibility();
@@ -4755,19 +4777,31 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       const address = modalAddAddress.value.trim();
       const code = modalAddCode.value.trim();
 
-      if (!zoneNum) {
-        showToast('Введи номер зоны');
-        return;
-      }
-
-      if (!/^\d+$/.test(zoneNum)) {
-        showToast('Номер зоны должен содержать только цифры');
+      if (!zoneNum || !/^\d+$/.test(zoneNum)) {
+        showToast('Выбери зону', 'info');
         return;
       }
 
       if (!address) {
-        showToast('Введи адрес');
+        showToast('Введи адрес', 'info');
         return;
+      }
+
+      let tkdEntries = [];
+      if (modalAddTkdContainer && modalAddTkdContainer.querySelectorAll('.tkd-form-row').length > 0) {
+        const tkdFormCheck = validateTkdForm(modalAddTkdContainer);
+        if (!tkdFormCheck.valid) {
+          showCustomAlert(tkdFormCheck.errors.join('\n'));
+          return;
+        }
+        tkdEntries = collectTkdEntriesFromForm(modalAddTkdContainer);
+        if (tkdEntries.length > 0) {
+          const dupErrors = validateTkdEntries(tkdEntries, zoneNum, -1);
+          if (dupErrors.length > 0) {
+            showCustomAlert(dupErrors.join('\n'));
+            return;
+          }
+        }
       }
 
       // Add address to zone
@@ -4778,12 +4812,12 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       zoneAccessData[zoneNum].push({
         address: address,
         code: code || '',
-        tkdEntries: [],
+        tkdEntries,
         audit: stampAddressAudit(null, { isNew: true })
       });
 
       saveZoneAccessData();
-      showToast(`Адрес "${address}" добавлен в Зону ${zoneNum}`);
+      showToast(`Адрес "${address}" добавлен в Зону ${zoneNum}`, 'success');
       addAddressModal.style.display = 'none';
     });
   }
@@ -5384,6 +5418,10 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     addressSearchQuery = '';
     if (addressSearchResults) addressSearchResults.style.display = 'none';
   });
+  attachClearButton(accessAddressSearch, () => {
+    accessAddressSearchQuery = '';
+    if (accessAddressSearchResults) accessAddressSearchResults.style.display = 'none';
+  });
   attachClearButton(bundleSearch, () => {
     bundleSearchQuery = '';
     renderBundleSelect();
@@ -5394,6 +5432,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
   });
 
   loadZoneAccessData();
+  updateZoneButtonCounts();
 
   function renderMyKeysBar() {
     const bar = document.getElementById('my-keys-bar');
@@ -5951,45 +5990,8 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
 
 
 
-// --- Auto-resize logic ---
-window.autoResizeInput = function(input) {
-  if (!input) return;
-  let ghost = document.getElementById('input-ghost-measurer');
-  if (!ghost) {
-    ghost = document.createElement('span');
-    ghost.id = 'input-ghost-measurer';
-    ghost.style.position = 'absolute';
-    ghost.style.visibility = 'hidden';
-    ghost.style.whiteSpace = 'pre';
-    ghost.style.top = '-9999px';
-    document.body.appendChild(ghost);
-  }
-  const styles = window.getComputedStyle(input);
-  ghost.style.fontFamily = styles.fontFamily;
-  ghost.style.fontSize = styles.fontSize;
-  ghost.style.fontWeight = styles.fontWeight;
-  ghost.style.letterSpacing = styles.letterSpacing;
-  
-  ghost.textContent = input.value || input.placeholder || '';
-  
-  const paddingLeft = parseFloat(styles.paddingLeft) || 0;
-  const paddingRight = parseFloat(styles.paddingRight) || 0;
-  const extraPadding = 12; // "с небольшим отступом"
-  
-  // Enforce a minimum width so it doesn't look too tiny
-  let minWidth = 140;
-  
-  const newWidth = Math.max(minWidth, ghost.offsetWidth + paddingLeft + paddingRight + extraPadding); 
-  
-  // Set width inline
-  input.style.width = newWidth + 'px';
-  
-  // If it's wrapped in input-with-icon, resize the wrapper too
-  const wrapper = input.closest('.input-with-icon');
-  if (wrapper) {
-    wrapper.style.width = newWidth + 'px';
-  }
-};
+// --- Auto-resize disabled (inputs use full 100% container width) ---
+window.autoResizeInput = function() {};
 
 document.addEventListener('input', (e) => {
   if (e.target.matches('#access-form-address, #access-form-code, #modal-add-address, #modal-add-code')) {

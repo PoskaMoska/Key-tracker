@@ -998,3 +998,1109 @@ a.tkd-bundle-pill--taken:hover {
 .tkd-bundle-pill--taken .tkd-pill-dot {
   background: #f59e0b;
 }
+
+/* --- Stage 1: Access Main Screen Glass Redesign --- */
+.access-section {
+  width: 100%;
+  max-width: 680px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.access-search-section {
+  margin-bottom: 0.9rem;
+}
+
+.access-search-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  padding-left: 0 !important;
+  margin-bottom: 0.75rem !important;
+  width: 100% !important;
+}
+
+.access-search-row .search-input-wrapper {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  margin-bottom: 0 !important;
+}
+
+.access-search-row .access-search-input {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  box-sizing: border-box !important;
+  caret-color: auto !important;
+}
+
+.access-search-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btn-access-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  margin-top: 0 !important;
+  border-radius: 10px !important;
+  background: rgba(16, 185, 129, 0.14) !important;
+  border: 1px solid rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.12s;
+}
+
+.btn-access-add:hover {
+  background: rgba(16, 185, 129, 0.24) !important;
+  border-color: rgba(52, 211, 153, 0.68) !important;
+  color: #d1fae5 !important;
+  transform: translateY(-1px);
+}
+
+.btn-access-add:active {
+  transform: scale(0.96);
+}
+
+.access-admin-log-toggle {
+  height: 38px !important;
+  min-height: 38px !important;
+  min-width: 0 !important;
+  width: auto !important;
+  padding: 0 13px !important;
+  margin-top: 0 !important;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  background: rgba(30, 41, 59, 0.72) !important;
+  color: #e2e8f0 !important;
+  font-weight: 600 !important;
+  font-size: 0.88rem !important;
+  letter-spacing: 0.01em;
+  box-shadow: none !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.access-admin-log-toggle:hover {
+  transform: translateY(-1px);
+  background: rgba(51, 65, 85, 0.78) !important;
+  border-color: rgba(148, 163, 184, 0.42) !important;
+  color: #f8fafc !important;
+  filter: none !important;
+}
+
+.access-admin-log-toggle.active {
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  background: rgba(14, 165, 233, 0.18) !important;
+  color: #bae6fd !important;
+  box-shadow: none !important;
+}
+
+.access-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.zone-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.58);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.zone-btn:hover {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f0f9ff;
+  transform: translateY(-1px);
+}
+
+.zone-btn:active {
+  transform: scale(0.98);
+}
+
+.zone-btn__title {
+  white-space: nowrap;
+}
+
+.zone-btn__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  transition: background 0.18s, color 0.18s, border-color 0.18s;
+}
+
+.zone-btn__count:empty {
+  display: none;
+}
+
+.zone-btn:hover .zone-btn__count {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+}
+
+.zone-btn--empty {
+  opacity: 0.62;
+}
+
+.access-admin-log {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.74);
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.22);
+}
+
+.access-admin-log__table {
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.access-admin-log__body {
+  max-height: 300px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.access-admin-log__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(185px, 1fr);
+}
+
+.access-admin-log__row--head {
+  background: rgba(30, 41, 59, 0.78);
+}
+
+.access-admin-log__col {
+  padding: 0.65rem 0.85rem;
+  font-size: 0.85rem;
+  line-height: 1.38;
+}
+
+.access-admin-log__row--head .access-admin-log__col {
+  font-size: 0.73rem;
+  color: #94a3b8;
+}
+
+.access-admin-log__col--user {
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+.access-admin-log__mobile-label {
+  display: none;
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.access-search-results {
+  max-height: 440px !important;
+  overflow-y: auto;
+  padding: 0.45rem !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  background: rgba(15, 23, 42, 0.78) !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0 !important;
+  margin-bottom: 0.75rem;
+}
+
+.access-search-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(30, 41, 59, 0.52);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.access-search-item:hover {
+  background: rgba(14, 165, 233, 0.12);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.access-search-item__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.access-search-item__left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.access-search-item__pin {
+  color: #38bdf8;
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.access-search-item__street {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.access-search-item__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.access-search-item__zone {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.access-search-item__map {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.access-search-item__map:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.6);
+}
+
+.access-search-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.access-search-item__code {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 7px;
+  padding: 2px 8px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.access-search-item__tkd {
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .access-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .zone-btn {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.88rem;
+  }
+
+  .access-search-row {
+    gap: 6px !important;
+  }
+
+  .access-search-actions {
+    gap: 6px;
+  }
+
+  .access-admin-log-toggle {
+    padding: 0 10px !important;
+    font-size: 0.82rem !important;
+  }
+
+  .access-admin-log {
+    padding: 0.45rem;
+  }
+
+  .access-admin-log__row {
+    grid-template-columns: 1fr;
+    padding: 0.6rem 0.7rem;
+    gap: 5px;
+  }
+
+  .access-admin-log__row--head {
+    display: none;
+  }
+
+  .access-admin-log__col {
+    padding: 0 !important;
+  }
+
+  .access-admin-log__mobile-label {
+    display: block;
+  }
+}
+
+/* --- Stage 2: Zone Modal & Address Cards Glass Redesign --- */
+#zone-access-modal .zone-modal {
+  max-width: 780px;
+  width: min(780px, calc(100vw - 1.25rem));
+  background: var(--surface) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.55) !important;
+  overflow: hidden;
+}
+
+#zone-access-modal .zone-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+#zone-access-modal .zone-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.zone-modal-title__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+#zone-access-modal #zone-access-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-access-add--sm {
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  border-radius: 8px !important;
+}
+
+#zone-access-modal .modal-body {
+  padding: 0.75rem 1rem !important;
+}
+
+#zone-access-modal .zone-addresses-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+#zone-access-modal .address-card {
+  background: rgba(15, 23, 42, 0.56) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-radius: 11px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+#zone-access-modal .address-card:hover {
+  border-color: rgba(56, 189, 248, 0.34) !important;
+  background: rgba(15, 23, 42, 0.74) !important;
+}
+
+#zone-access-modal .address-card.expanded {
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  background: rgba(15, 23, 42, 0.82) !important;
+}
+
+#zone-access-modal .address-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0.6rem 0.75rem !important;
+  cursor: pointer;
+  flex-wrap: nowrap;
+}
+
+#zone-access-modal .address-card__info {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap !important;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#zone-access-modal .address-card__index {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+  min-width: 20px;
+  flex-shrink: 0;
+}
+
+#zone-access-modal .address-card__pin {
+  display: inline-flex;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+#zone-access-modal .address-card__street {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #f8fafc;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#zone-access-modal .address-card__access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+}
+
+.address-card__access-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px !important;
+  border-radius: 8px !important;
+  font-size: 0.8rem !important;
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  background: rgba(14, 165, 233, 0.1) !important;
+  color: #e0f2fe !important;
+  max-width: 280px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.address-card__access-item:hover {
+  background: rgba(14, 165, 233, 0.2) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  color: #ffffff !important;
+}
+
+.address-card__access-item--phone {
+  border-color: rgba(52, 211, 153, 0.32) !important;
+  background: rgba(16, 185, 129, 0.1) !important;
+  color: #d1fae5 !important;
+}
+
+.address-card__access-item--phone:hover {
+  background: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(52, 211, 153, 0.6) !important;
+}
+
+.address-card__access-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.address-card__access-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#zone-access-modal .address-card__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+#zone-access-modal .address-card__edit-btn,
+#zone-access-modal .address-card__delete-btn,
+#zone-access-modal .address-card__map-btn-accent,
+#zone-access-modal .address-card__expand-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+}
+
+#zone-access-modal .address-card__edit-btn::before,
+#zone-access-modal .address-card__edit-btn::after,
+#zone-access-modal .address-card__delete-btn::before,
+#zone-access-modal .address-card__delete-btn::after,
+#zone-access-modal .address-card__expand-btn::before,
+#zone-access-modal .address-card__expand-btn::after {
+  content: none !important;
+  display: none !important;
+}
+
+#zone-access-modal .address-card__edit-btn {
+  background: rgba(14, 165, 233, 0.1) !important;
+  border: 1px solid rgba(56, 189, 248, 0.26) !important;
+  color: #7dd3fc !important;
+}
+
+#zone-access-modal .address-card__edit-btn:hover {
+  background: rgba(14, 165, 233, 0.22) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+}
+
+#zone-access-modal .address-card__delete-btn {
+  background: rgba(239, 68, 68, 0.1) !important;
+  border: 1px solid rgba(248, 113, 113, 0.26) !important;
+  color: #fca5a5 !important;
+}
+
+#zone-access-modal .address-card__delete-btn:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.55) !important;
+}
+
+#zone-access-modal .address-card__map-btn-accent {
+  background: rgba(16, 185, 129, 0.1) !important;
+  border: 1px solid rgba(52, 211, 153, 0.26) !important;
+  color: #6ee7b7 !important;
+}
+
+#zone-access-modal .address-card__map-btn-accent:hover {
+  background: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(52, 211, 153, 0.55) !important;
+}
+
+#zone-access-modal .address-card__expand-btn {
+  background: rgba(148, 163, 184, 0.1) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: #cbd5e1 !important;
+  transform: none !important;
+}
+
+#zone-access-modal .address-card__expand-btn:hover {
+  background: rgba(148, 163, 184, 0.2) !important;
+  color: #f8fafc !important;
+}
+
+#zone-access-modal .address-card__expand-btn svg {
+  transition: transform 0.2s ease;
+}
+
+#zone-access-modal .address-card.expanded .address-card__expand-btn svg {
+  transform: rotate(180deg);
+}
+
+#zone-access-modal .address-card__details {
+  display: none;
+  padding: 0.55rem 0.75rem 0.65rem !important;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(2, 6, 23, 0.28);
+}
+
+#zone-access-modal .address-card.expanded .address-card__details {
+  display: block !important;
+}
+
+#zone-access-modal .address-card__tkd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 0.84rem;
+}
+
+#zone-access-modal .address-card__tkd-separator {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.1);
+  margin: 2px 0;
+}
+
+#zone-access-modal .zone-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #94a3b8;
+}
+
+#zone-access-modal .zone-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.1);
+  color: #64748b;
+  margin-bottom: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  #zone-access-modal .zone-modal {
+    width: calc(100vw - 0.75rem) !important;
+    max-width: calc(100vw - 0.75rem) !important;
+    max-height: 90vh;
+    border-radius: 14px !important;
+  }
+
+  #zone-access-modal .zone-modal-header {
+    padding: 0.7rem 0.85rem;
+  }
+
+  #zone-access-modal .modal-body {
+    padding: 0.6rem 0.65rem !important;
+  }
+
+  #zone-access-modal .address-card__header {
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px 8px !important;
+    padding: 0.5rem 0.65rem !important;
+  }
+
+  #zone-access-modal .address-card__info {
+    width: auto !important;
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+  }
+
+  #zone-access-modal .address-card__street {
+    font-size: 0.86rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  #zone-access-modal .address-card__actions {
+    order: 2;
+    width: auto !important;
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+    justify-content: flex-end !important;
+    gap: 4px;
+  }
+
+  #zone-access-modal .address-card__edit-btn,
+  #zone-access-modal .address-card__delete-btn,
+  #zone-access-modal .address-card__map-btn-accent,
+  #zone-access-modal .address-card__expand-btn {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+  }
+
+  #zone-access-modal .address-card__access {
+    order: 3;
+    flex: 1 1 100% !important;
+    width: 100%;
+  }
+
+  .address-card__access-item {
+    max-width: 100% !important;
+    font-size: 0.78rem !important;
+    padding: 4px 8px !important;
+  }
+
+  #zone-access-modal .address-card__details {
+    padding: 0.45rem 0.65rem 0.55rem !important;
+  }
+
+  #zone-access-modal .address-card__tkd-item {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 0.8rem;
+  }
+}
+
+/* --- Stage 3: Add & Edit Address Forms Glass Redesign --- */
+#add-address-modal .modal-add-zone {
+  max-width: 560px !important;
+  width: min(560px, calc(100vw - 1rem)) !important;
+  background: var(--surface) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.55) !important;
+  overflow: hidden;
+}
+
+#add-address-modal .zone-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+#add-address-modal .zone-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+#add-address-modal .zone-modal-title h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+#add-address-modal .modal-body {
+  padding: 0.9rem 1.1rem !important;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.zone-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 !important;
+  padding-bottom: 0 !important;
+  margin: 0 !important;
+  width: 100%;
+}
+
+.zone-edit-form .field {
+  margin: 0 !important;
+  width: 100%;
+}
+
+.zone-edit-form .field > label,
+.zone-tkd-section-label {
+  display: block;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+  margin-bottom: 0.35rem !important;
+}
+
+.zone-edit-form .input-with-icon {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: block;
+}
+
+.zone-edit-form .zone-input,
+.zone-edit-form select.zone-input {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 0.75rem !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  color: #f8fafc !important;
+  font-size: 0.9rem !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+
+.zone-edit-form .zone-input:focus,
+.zone-edit-form select.zone-input:focus {
+  outline: none;
+  border-color: rgba(56, 189, 248, 0.65) !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16) !important;
+}
+
+.zone-edit-form select.zone-input option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.zone-edit-form .tkd-entries-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.zone-edit-form .tkd-form-row {
+  display: grid !important;
+  grid-template-columns: 76px 130px minmax(0, 1fr) 34px !important;
+  align-items: end !important;
+  gap: 8px !important;
+  padding: 0.5rem 0.6rem !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.15) !important;
+  background: rgba(15, 23, 42, 0.48) !important;
+  margin: 0 !important;
+}
+
+.zone-edit-form .tkd-form-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.zone-edit-form .tkd-form-label {
+  display: block;
+  font-size: 0.72rem !important;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.zone-edit-form .tkd-form-row:not(:first-child) .tkd-form-label {
+  display: none;
+}
+
+.zone-edit-form .tkd-form-row .zone-input {
+  height: 34px !important;
+  min-height: 34px !important;
+  font-size: 0.85rem !important;
+  padding: 0 0.6rem !important;
+}
+
+.zone-edit-form .btn-tkd-row-remove {
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(248, 113, 113, 0.32) !important;
+  background: rgba(239, 68, 68, 0.12) !important;
+  color: #fca5a5 !important;
+  font-size: 1.15rem !important;
+  line-height: 1;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.zone-edit-form .btn-tkd-row-remove:hover {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.6) !important;
+  color: #fee2e2 !important;
+}
+
+.zone-edit-form .tkd-actions-row {
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+}
+
+.btn-tkd-add-glass {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  margin-top: 0 !important;
+  border-radius: 9px !important;
+  background: rgba(14, 165, 233, 0.12) !important;
+  border: 1px solid rgba(56, 189, 248, 0.34) !important;
+  color: #7dd3fc !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn-tkd-add-glass:hover {
+  background: rgba(14, 165, 233, 0.22) !important;
+  border-color: rgba(56, 189, 248, 0.58) !important;
+  color: #e0f2fe !important;
+}
+
+.zone-edit-form .zone-form-actions {
+  position: static !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin-top: 0.5rem !important;
+  padding: 0.75rem 0 0 !important;
+  border-top: 1px solid rgba(148, 163, 184, 0.14) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.zone-edit-form .zone-form-actions .btn {
+  height: 38px !important;
+  min-height: 38px !important;
+  margin-top: 0 !important;
+  padding: 0 16px !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+}
+
+.zone-edit-form .voice-input-btn[style*="display: none"] {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  #add-address-modal .modal-add-zone {
+    width: calc(100vw - 0.75rem) !important;
+    max-width: calc(100vw - 0.75rem) !important;
+    border-radius: 14px !important;
+  }
+
+  #add-address-modal .zone-modal-header {
+    padding: 0.7rem 0.85rem;
+  }
+
+  #add-address-modal .modal-body {
+    padding: 0.75rem 0.8rem !important;
+  }
+
+  .zone-edit-form .tkd-form-row {
+    grid-template-columns: 74px minmax(0, 1fr) 34px !important;
+    gap: 6px 8px !important;
+    padding: 0.55rem 0.6rem !important;
+  }
+
+  .zone-edit-form .tkd-form-row:not(:first-child) .tkd-form-label {
+    display: block !important;
+  }
+
+  .zone-edit-form .tkd-form-cell:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .zone-edit-form .tkd-form-cell:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .zone-edit-form .btn-tkd-row-remove {
+    grid-column: 3;
+    grid-row: 1;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    align-self: end !important;
+  }
+
+  .zone-edit-form .tkd-form-cell:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .zone-edit-form .zone-form-actions .btn {
+    flex: 1 1 0% !important;
+    justify-content: center;
+  }
+}
