@@ -1510,6 +1510,8 @@ a.tkd-bundle-pill--taken:hover {
 
 /* --- Quick 1-line Telegram paste bar in Add Address modal --- */
 .quick-paste-box {
+  width: 100%;
+  box-sizing: border-box;
   padding: 0.45rem;
   border-radius: 12px;
   border: 1px dashed rgba(56, 189, 248, 0.34);
@@ -1520,22 +1522,30 @@ a.tkd-bundle-pill--taken:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
 }
 
 #add-address-modal .quick-paste-box__input {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 36px;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
   padding: 0.35rem 0.7rem !important;
   font-size: 0.82rem !important;
   border-radius: 9px !important;
   background: rgba(15, 23, 42, 0.72) !important;
+  box-sizing: border-box !important;
 }
 
-.quick-paste-box__btn {
-  flex-shrink: 0;
-  height: 36px;
-  padding: 0 0.78rem !important;
+#add-address-modal .quick-paste-box__btn {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  margin: 0 !important;
+  padding: 0 0.72rem !important;
   border-radius: 9px !important;
   border: 1px solid rgba(56, 189, 248, 0.4) !important;
   background: rgba(14, 165, 233, 0.16) !important;
