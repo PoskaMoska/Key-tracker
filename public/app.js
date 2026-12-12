@@ -318,9 +318,8 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
       console.log('Zone access data loaded from server:', zoneAccessData);
       updateZoneButtonCounts();
-      if (bundleSearchQuery && bundleSearchQuery.trim()) {
-        renderBundleSelect();
-      }
+      renderBundleSelect();
+      if (selectedPerson) renderViewPanel();
     } catch (error) {
       console.error('Error loading zone access data from server:', error);
     }
@@ -720,6 +719,7 @@ function updateUI() {
         if (zoneAccessModal) zoneAccessModal.style.display = 'none';
         renderOverdueNotification();
         renderMyKeysBar();
+        syncBundleListMaxHeight();
         
         // Update legacy header text if present
         const headerMain = document.querySelector('.header-main');
@@ -737,6 +737,7 @@ function updateUI() {
         if (accessSection) accessSection.style.display = 'block';
         renderOverdueNotification();
         renderMyKeysBar();
+        syncBundleListMaxHeight();
         
         // Update legacy header text if present
         const headerMain = document.querySelector('.header-main');
@@ -831,7 +832,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Например: "Парковая 107" -> "Парковая, 107"
     const match = String(address).match(/^(.+?)\s+(\d+.*)$/);
     if (match) {
-      const street = match[1].trim();
+      const street = match[1].replace(/,+\s*$/, '').trim();
       const building = match[2].trim();
       return street + ', ' + building;
     }
@@ -941,11 +942,11 @@ document.addEventListener('DOMContentLoaded', () => {
      const holder = st && st.personName ? String(st.personName).trim() : '';
 
      if (!holder) {
-       return `<button type="button" class="tkd-bundle-pill tkd-bundle-pill--free" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" data-bundle-action="take" title="Взять связку ${escapeHtml(bundleLabel)}"><span class="tkd-pill-dot"></span><span>Свободна · Взять</span></button>`;
+       return `<button type="button" class="tkd-bundle-pill tkd-bundle-pill--free" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" data-bundle-action="take" title="Взять связку ${escapeHtml(bundleLabel)}"><span class="tkd-pill-dot"></span><span>Взять</span></button>`;
      }
 
      if (currentUser && holder === currentUser.name) {
-       return `<button type="button" class="tkd-bundle-pill tkd-bundle-pill--mine" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" data-bundle-action="return" title="Вернуть связку ${escapeHtml(bundleLabel)}"><span class="tkd-pill-dot"></span><span>У тебя · Вернуть</span></button>`;
+       return `<button type="button" class="tkd-bundle-pill tkd-bundle-pill--mine" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" data-bundle-action="return" title="Вернуть связку ${escapeHtml(bundleLabel)}"><span class="tkd-pill-dot"></span><span>Вернуть</span></button>`;
      }
 
      const person = Array.isArray(people) ? people.find((p) => p.name === holder) : null;
@@ -957,6 +958,18 @@ document.addEventListener('DOMContentLoaded', () => {
      }
 
      return `<span class="tkd-bundle-pill tkd-bundle-pill--taken" data-bundle-id="${bundleIdEsc}" data-bundle-label="${escapeHtml(bundleLabel)}" title="Связка ${escapeHtml(bundleLabel)} у ${escapeHtml(holder)}"><span class="tkd-pill-dot"></span><span>${escapeHtml(holder)}</span></span>`;
+   }
+
+   function scrollHouseSchemaToFirstTkd(card) {
+     if (!card || !card.classList.contains('expanded')) return;
+     requestAnimationFrame(() => {
+       const wrap = card.querySelector('.house-schema-wrap');
+       if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 4) return;
+       const activeCol = wrap.querySelector('.house-col--active');
+       if (!activeCol) return;
+       const targetLeft = Math.max(0, activeCol.offsetLeft - Math.max(12, (wrap.clientWidth - activeCol.offsetWidth) / 2));
+       wrap.scrollTo({ left: targetLeft, behavior: 'smooth' });
+     });
    }
 
    function syncAccessTkdBundlePills() {
@@ -989,10 +1002,60 @@ document.addEventListener('DOMContentLoaded', () => {
       return 'roof'; // Передліфтова, Техповерх, Горище, Надбудова, Дах, Маш.від
     }
 
-   function buildAddressCardTkdDetails(addr) {
+   function buildAddressCardTkdDetails(addr, addressIdx = -1) {
       const entries = getDisplayTkdEntries(addr);
       if (!entries.length) {
-        return '<div class="address-card__tkd-empty">Нет данных ТКД — добавь в форме редактирования (✎).</div>';
+        const idxAttr = Number.isInteger(addressIdx) && addressIdx >= 0 ? ` data-edit-idx="${addressIdx}"` : '';
+        return `
+          <div class="house-schema-wrap">
+            <div class="house-schema house-schema--placeholder">
+              <div class="house-col house-col--empty">
+                <div class="house-col__roof"></div>
+                <div class="house-col__eave"></div>
+                <div class="house-col__facade">
+                  <div class="house-col__windows">
+                    <span class="house-win"></span><span class="house-win"></span>
+                    <span class="house-win"></span><span class="house-win"></span>
+                    <span class="house-win"></span><span class="house-win"></span>
+                  </div>
+                  <div class="house-col__door-row"><span class="house-col__door"><span class="house-col__door-num">1</span></span></div>
+                </div>
+                <div class="house-col__footer"><div class="house-col__entr-label">Пд. 1</div><span class="house-col__empty-dash">—</span></div>
+              </div>
+              <div class="house-col house-col--active house-col--placeholder-center">
+                <div class="house-col__roof">
+                  <button type="button" class="house-tkd-box house-tkd-box--add"${idxAttr} title="Добавить ТКД для этого адреса">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Добавить ТКД</span>
+                  </button>
+                </div>
+                <div class="house-col__eave"></div>
+                <div class="house-col__facade">
+                  <div class="house-col__windows">
+                    <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
+                    <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
+                    <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
+                  </div>
+                  <div class="house-col__door-row"><span class="house-col__door"><span class="house-col__door-num">2</span></span></div>
+                </div>
+                <div class="house-col__footer"><div class="house-col__entr-label">ТКД не указаны</div></div>
+              </div>
+              <div class="house-col house-col--empty">
+                <div class="house-col__roof"></div>
+                <div class="house-col__eave"></div>
+                <div class="house-col__facade">
+                  <div class="house-col__windows">
+                    <span class="house-win"></span><span class="house-win"></span>
+                    <span class="house-win"></span><span class="house-win"></span>
+                    <span class="house-win"></span><span class="house-win"></span>
+                  </div>
+                  <div class="house-col__door-row"><span class="house-col__door"><span class="house-col__door-num">3</span></span></div>
+                </div>
+                <div class="house-col__footer"><div class="house-col__entr-label">Пд. 3</div><span class="house-col__empty-dash">—</span></div>
+              </div>
+            </div>
+          </div>
+        `;
       }
 
       // Group entries by entrance (numeric entrances render full house 1..maxEntrance)
@@ -1037,17 +1100,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
       let maxRoofCount = 1;
       const preparedCols = columns.map((col) => {
-        const roofEntries = col.entries.filter((e) => classifyTkdPlacement(e.place) === 'roof');
-        const midEntries = col.entries.filter((e) => classifyTkdPlacement(e.place) === 'mid');
-        const basementEntries = col.entries.filter((e) => classifyTkdPlacement(e.place) === 'basement');
-        if (roofEntries.length > maxRoofCount) maxRoofCount = roofEntries.length;
-        return { ...col, roofEntries, midEntries, basementEntries };
+        if (col.entries.length > maxRoofCount) maxRoofCount = col.entries.length;
+        return col;
       });
       const roofMinHeightPx = maxRoofCount > 1 ? maxRoofCount * 27 + 6 : 30;
 
       const colsHtml = preparedCols.map((col) => {
         const hasTkd = col.entries.length > 0;
-        const { roofEntries, midEntries, basementEntries } = col;
 
         const uniquePlaces = [];
         const seenBundleIds = new Set();
@@ -1073,7 +1132,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return `
           <div class="house-col ${hasTkd ? 'house-col--active' : 'house-col--empty'}">
             <div class="house-col__roof">
-              ${roofEntries.length ? renderTkdBoxes(roofEntries) : ''}
+              ${hasTkd ? renderTkdBoxes(col.entries) : ''}
             </div>
             <div class="house-col__eave"></div>
             <div class="house-col__facade">
@@ -1082,14 +1141,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
                 <span class="house-win"></span><span class="house-win"></span><span class="house-win"></span>
               </div>
-              ${midEntries.length ? `<div class="house-col__mid-tkd">${renderTkdBoxes(midEntries)}</div>` : ''}
               <div class="house-col__door-row">
                 <span class="house-col__door" title="Під'їзд ${escapeHtml(col.label)}">
                   <span class="house-col__door-num">${escapeHtml(col.label)}</span>
                 </span>
               </div>
             </div>
-            ${basementEntries.length ? `<div class="house-col__basement">${renderTkdBoxes(basementEntries)}</div>` : ''}
             <div class="house-col__footer">
               <div class="house-col__entr-label">Пд. ${escapeHtml(col.label)}</div>
               ${hasTkd ? footerItems : '<span class="house-col__empty-dash">—</span>'}
@@ -1105,11 +1162,8 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
     }
 
-   function extractAccessPhoneTel(text) {
-     const raw = String(text || '');
-     const match = raw.match(/(?:\+?38\s*)?(?:\(?0?\d{2}\)?[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2})|(?:\+\d[\d\s()-]{8,}\d)|(?:\b\d{9,12}\b)/);
-     if (!match) return '';
-     const cleaned = match[0].replace(/[^\d+]/g, '');
+   function normalizePhoneToTel(rawMatch) {
+     const cleaned = String(rawMatch || '').replace(/[^\d+]/g, '');
      const digits = cleaned.replace(/\D/g, '');
      if (digits.length < 9 || digits.length > 13) return '';
      if (cleaned.startsWith('+')) return cleaned;
@@ -1117,6 +1171,71 @@ document.addEventListener('DOMContentLoaded', () => {
      if (digits.length === 10 && digits.startsWith('0')) return `+38${digits}`;
      if (digits.length === 12 && digits.startsWith('380')) return `+${digits}`;
      return digits;
+   }
+
+   function extractAllAccessPhones(text) {
+     const raw = String(text || '');
+     const re = /(?:\+?38\s*)?(?:\(?0?\d{2}\)?[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2})|(?:\+\d[\d\s()-]{8,}\d)|(?:\b\d{9,12}\b)/g;
+     const found = [];
+     const seen = new Set();
+     let m;
+     while ((m = re.exec(raw)) !== null) {
+       const display = m[0].trim();
+       const tel = normalizePhoneToTel(display);
+       if (tel && !seen.has(tel)) {
+         seen.add(tel);
+         found.push({ display, tel });
+       }
+     }
+     return found;
+   }
+
+   function openPhonePickerModal(rawText, phones) {
+     if (!Array.isArray(phones) || !phones.length) return;
+     let overlay = document.getElementById('phone-picker-modal');
+     if (!overlay) {
+       overlay = document.createElement('div');
+       overlay.id = 'phone-picker-modal';
+       overlay.className = 'modal-overlay';
+       overlay.style.display = 'none';
+       overlay.addEventListener('click', (e) => {
+         if (e.target === overlay) overlay.style.display = 'none';
+       });
+       document.body.appendChild(overlay);
+     }
+     const phoneSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+     const linksHtml = phones.map((p) => `
+       <a class="phone-picker-item" href="tel:${escapeHtml(p.tel)}">
+         <span class="phone-picker-item__icon">${phoneSvg}</span>
+         <span class="phone-picker-item__num">${escapeHtml(p.display)}</span>
+         <span class="phone-picker-item__action">Позвонить</span>
+       </a>
+     `).join('');
+
+     overlay.innerHTML = `
+       <div class="modal modal--small phone-picker-card">
+         <div class="modal-header">
+           <div class="zone-modal-title">
+             <span class="phone-picker-title-icon">${phoneSvg}</span>
+             <h3>Выбери номер</h3>
+           </div>
+           <button type="button" class="modal-close phone-picker-close" aria-label="Закрыть">&times;</button>
+         </div>
+         <div class="modal-body">
+           ${rawText ? `<div class="phone-picker-context">${escapeHtml(rawText)}</div>` : ''}
+           <div class="phone-picker-list">${linksHtml}</div>
+         </div>
+       </div>
+     `;
+     overlay.querySelector('.phone-picker-close')?.addEventListener('click', () => {
+       overlay.style.display = 'none';
+     });
+     overlay.querySelectorAll('.phone-picker-item').forEach((a) => {
+       a.addEventListener('click', () => {
+         setTimeout(() => { overlay.style.display = 'none'; }, 150);
+       });
+     });
+     overlay.style.display = 'flex';
    }
 
    function buildAddressCardAccessHtml(addr) {
@@ -1127,13 +1246,21 @@ document.addEventListener('DOMContentLoaded', () => {
      const keySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>';
 
      return accessItems.map((item) => {
-       const tel = extractAccessPhoneTel(item);
-       if (tel) {
+       const phones = extractAllAccessPhones(item);
+       if (phones.length === 1) {
          return `
-           <a class="address-card__access-item address-card__access-item--phone" href="tel:${escapeHtml(tel)}" title="Позвонить: ${escapeHtml(item)}">
+           <a class="address-card__access-item address-card__access-item--phone" href="tel:${escapeHtml(phones[0].tel)}" title="Позвонить: ${escapeHtml(item)}">
              <span class="address-card__access-icon">${phoneSvg}</span>
              <span class="address-card__access-text">${escapeHtml(item)}</span>
            </a>
+         `;
+       }
+       if (phones.length > 1) {
+         return `
+           <button type="button" class="address-card__access-item address-card__access-item--phone address-card__access-item--multi-phone" data-phones="${escapeHtml(JSON.stringify(phones))}" data-raw="${escapeHtml(item)}" title="Выбрать номер для звонка">
+             <span class="address-card__access-icon">${phoneSvg}</span>
+             <span class="address-card__access-text">${escapeHtml(item)}</span>
+           </button>
          `;
        }
        return `
@@ -1323,11 +1450,16 @@ function getAccessAuditLogItems() {
        const tkdHtml = tkds.slice(0, 3).map((t) => `<span class="access-search-item__tkd">${escapeHtml(t)}</span>`).join('')
          + (tkds.length > 3 ? `<span class="access-search-item__tkd">+${tkds.length - 3}</span>` : '');
 
+       const cleanZoneLabel = String(getZoneDisplayName(item.zoneNum) || '')
+         .replace(/^[^\p{L}\p{N}]+/u, '')
+         .replace(/\s*->\s*/g, ' · ')
+         .trim() || `Зона ${item.zoneNum}`;
+
        return `
-         <div class="access-admin-log__row access-admin-log__row--clickable" data-zone="${escapeHtml(item.zoneNum)}" data-address-idx="${item.addressIdx}" role="button" tabindex="0" title="Открыть в Зоне ${escapeHtml(item.zoneNum)}">
+         <div class="access-admin-log__row access-admin-log__row--clickable" data-zone="${escapeHtml(item.zoneNum)}" data-address-idx="${item.addressIdx}" role="button" tabindex="0" title="Открыть в ${escapeHtml(cleanZoneLabel)}">
            <div class="access-admin-log__col access-admin-log__col--info">
              <div class="access-admin-log__title-row">
-               <span class="access-search-item__zone">Зона ${escapeHtml(item.zoneNum)}</span>
+               <span class="access-search-item__zone">${escapeHtml(cleanZoneLabel)}</span>
                <span class="access-admin-log__street">${escapeHtml(formattedStreet)}</span>
              </div>
              ${(codeHtml || tkdHtml) ? `<div class="access-admin-log__chips">${codeHtml}${tkdHtml}</div>` : ''}
@@ -1353,6 +1485,7 @@ function getAccessAuditLogItems() {
              if (targetCard) {
                targetCard.classList.add('expanded');
                targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+               scrollHouseSchemaToFirstTkd(targetCard);
              }
            });
          }
@@ -1388,39 +1521,133 @@ function getAccessAuditLogItems() {
      toggleBtn.classList.toggle('active', shouldShow);
    }
 
-   function createTkdFormRowEl(entry, showLabels = true) {
+   function createTkdFormRowEl(entry, showLabels = true, defaultZoneNum = '') {
      const row = document.createElement('div');
      row.className = 'tkd-form-row';
      if (showLabels) row.classList.add('tkd-form-row--labeled');
      const en = escapeHtml(String(entry.entrance ?? ''));
-     const tkd = escapeHtml(String(entry.tkd ?? ''));
+     const rawTkd = String(entry.tkd ?? '').trim();
+     const initialTkd = rawTkd || (defaultZoneNum ? `${defaultZoneNum}_` : '');
+     const tkd = escapeHtml(initialTkd);
      const pl = escapeHtml(String(entry.place ?? ''));
+     const tkdPlaceholder = defaultZoneNum ? `${defaultZoneNum}_1031` : '1_1031';
      row.innerHTML = `
        <div class="tkd-form-cell">
          <label class="tkd-form-label">Подъезд</label>
-         <input type="text" class="zone-input tkd-form-entrance" placeholder="1" value="${en}" />
+         <input type="text" class="zone-input tkd-form-entrance" placeholder="1" value="${en}" autocomplete="off" />
        </div>
        <div class="tkd-form-cell">
          <label class="tkd-form-label">Номер ТКД</label>
-         <input type="text" class="zone-input tkd-form-tkd" placeholder="1_1031" value="${tkd}" />
+         <input type="text" class="zone-input tkd-form-tkd" placeholder="${escapeHtml(tkdPlaceholder)}" value="${tkd}" autocomplete="off" />
        </div>
        <div class="tkd-form-cell">
          <label class="tkd-form-label">Расположение</label>
-         <input type="text" class="zone-input tkd-form-place" placeholder="Техповерх" value="${pl}" />
+         <input type="text" class="zone-input tkd-form-place" placeholder="Техповерх" value="${pl}" autocomplete="off" />
        </div>
        <button type="button" class="btn-tkd-row-remove" title="Убрать строку" aria-label="Убрать строку">&times;</button>
      `;
+     const tkdInputEl = row.querySelector('.tkd-form-tkd');
+     if (tkdInputEl) {
+       tkdInputEl.addEventListener('input', () => {
+         if (/_{2,}/.test(tkdInputEl.value)) {
+           const pos = tkdInputEl.selectionStart;
+           const nextVal = tkdInputEl.value.replace(/_{2,}/g, '_');
+           const diff = tkdInputEl.value.length - nextVal.length;
+           tkdInputEl.value = nextVal;
+           if (typeof pos === 'number') {
+             const nextPos = Math.max(0, pos - diff);
+             tkdInputEl.setSelectionRange(nextPos, nextPos);
+           }
+         }
+       });
+     }
      row.querySelector('.btn-tkd-row-remove').addEventListener('click', (e) => {
        e.stopPropagation();
        const parent = row.parentNode;
        if (!parent) return;
-       if (parent.id === 'modal-add-tkd-container' || parent.querySelectorAll('.tkd-form-row').length > 1) {
+       if (parent.id === 'modal-add-tkd-container' || currentFormMode.addNew || parent.querySelectorAll('.tkd-form-row').length > 1) {
          row.remove();
        } else {
          row.querySelectorAll('input').forEach((inp) => { inp.value = ''; inp.classList.remove('input-error'); });
        }
      });
      return row;
+   }
+
+   function extractHouseNumberKey(rawAddr) {
+     const s = String(formatAddress(rawAddr) || rawAddr || '').trim();
+     const m = s.match(/(?:,\s*|\s+)(?:д\.?|дом|буд\.?)?\s*(\d+[а-яіїєґa-z]?(?:\s*\/\s*\d+[а-яіїєґa-z]?)?)\s*$/i);
+     if (!m || !m[1]) return '';
+     return transliterateLatinToCyr(m[1].replace(/\s+/g, '').toLowerCase())
+       .replace(/[іїйы]/g, 'и')
+       .replace(/[єёэ]/g, 'е');
+   }
+
+   function stripStreetInitials(streetStr) {
+     return String(streetStr || '')
+       .replace(/(?:^|\s)[а-яіїєґa-z]\.?(?=\s|$)/gi, ' ')
+       .replace(/\s+/g, ' ')
+       .trim();
+   }
+
+   function areAddressesDuplicate(rawA, rawB) {
+     const a = formatAddress(rawA);
+     const b = formatAddress(rawB);
+     if (!a || !b) return false;
+     const normA = normalizeCyrillicForKeys(a);
+     const normB = normalizeCyrillicForKeys(b);
+     if (!normA || !normB) return false;
+     if (normA === normB) return true;
+
+     const houseA = extractHouseNumberKey(a);
+     const houseB = extractHouseNumberKey(b);
+     if (houseA !== houseB) return false;
+
+     const streetA = stripStreetInitials(extractStreetOnly(a)) || extractStreetOnly(a);
+     const streetB = stripStreetInitials(extractStreetOnly(b)) || extractStreetOnly(b);
+     if (!streetA || !streetB || streetA.length < 3 || streetB.length < 3) return false;
+
+     const sAB = smartMatchScore(streetA, streetB);
+     const sBA = smartMatchScore(streetB, streetA);
+     if (sAB >= 0 && sAB <= 8.5 && ((sBA >= 0 && sBA <= 8.5) || sAB <= 1.0)) return true;
+     return false;
+   }
+
+   function findDuplicateAddress(zoneNum, rawAddress, excludeIdx = -1) {
+     const targetZoneStr = String(zoneNum || '').trim();
+     const targetList = Array.isArray(zoneAccessData[targetZoneStr]) ? zoneAccessData[targetZoneStr] : [];
+     for (let idx = 0; idx < targetList.length; idx++) {
+       if (idx === excludeIdx) continue;
+       const item = targetList[idx];
+       if (item && item.address && areAddressesDuplicate(rawAddress, item.address)) {
+         return {
+           zoneNum: targetZoneStr,
+           address: formatAddress(item.address),
+           sameZone: true,
+         };
+       }
+     }
+
+     const allZones = Object.keys(zoneAccessData || {});
+     for (const zNum of allZones) {
+       if (String(zNum) === targetZoneStr) continue;
+       const list = Array.isArray(zoneAccessData[zNum]) ? zoneAccessData[zNum] : [];
+       for (let idx = 0; idx < list.length; idx++) {
+         const item = list[idx];
+         if (item && item.address && areAddressesDuplicate(rawAddress, item.address)) {
+           return {
+             zoneNum: String(zNum),
+             address: formatAddress(item.address),
+             sameZone: false,
+           };
+         }
+       }
+     }
+     return null;
+   }
+
+   function isDuplicateAddressInZone(zoneNum, rawAddress, excludeIdx = -1) {
+     return Boolean(findDuplicateAddress(zoneNum, rawAddress, excludeIdx));
    }
 
    function mountTkdFormRows(container, entries) {
@@ -1447,7 +1674,8 @@ function getAccessAuditLogItems() {
        const place = placeInput?.value.trim() ?? '';
 
        const hasEntrance = !!entrance;
-       const hasTkd = !!tkd;
+       const isOnlyZonePrefix = /^\d+_$/.test(tkd);
+       const hasTkd = !!tkd && !isOnlyZonePrefix;
        const hasPlace = !!place;
        const rowHasData = hasEntrance || hasTkd || hasPlace;
 
@@ -1458,17 +1686,24 @@ function getAccessAuditLogItems() {
 
        // Если строка заполнена частично — требовать все три поля
        if (rowHasData && !(hasEntrance && hasTkd && hasPlace)) {
+         const missing = [];
          if (!hasEntrance) {
-           errors.push(`Строка ${rowNum}: не указан подъезд`);
+           missing.push('подъезд');
            if (entranceInput) entranceInput.classList.add('input-error');
          }
          if (!hasTkd) {
-           errors.push(`Строка ${rowNum}: не указан номер ТКД`);
+           missing.push('номер ТКД');
            if (tkdInput) tkdInput.classList.add('input-error');
          }
          if (!hasPlace) {
-           errors.push(`Строка ${rowNum}: не указано, где стоит`);
+           missing.push('расположение');
            if (placeInput) placeInput.classList.add('input-error');
+         }
+         errors.push(`Строка ${rowNum}: укажи ${missing.join(' и ')}`);
+       } else if (hasTkd) {
+         if (/_{2,}/.test(tkd) || !/^\d+_\d+(?:_\d+|-\d+|\.\.\d+)?$/.test(tkd)) {
+           errors.push(`Строка ${rowNum}: неверный формат ТКД «${tkd}» — должно быть одно «_» (например: 11_2021 или 1_1025_1)`);
+           if (tkdInput) tkdInput.classList.add('input-error');
          }
        }
      });
@@ -1513,7 +1748,7 @@ function getAccessAuditLogItems() {
          addr.tkdEntries.forEach(entry => {
            const tkd = String(entry.tkd || '').trim();
            if (tkd) {
-             existingMap.set(tkd, addr.address);
+             existingMap.set(tkd.toLowerCase(), addr.address);
            }
          });
        }
@@ -1523,6 +1758,7 @@ function getAccessAuditLogItems() {
      tkdEntries.forEach((entry, idx) => {
        const tkd = String(entry.tkd || '').trim();
        if (!tkd) return;
+       const tkdKey = tkd.toLowerCase();
 
        // Проверка префикса зоны
        const expectedPrefix = String(zoneNum) + '_';
@@ -1534,20 +1770,20 @@ function getAccessAuditLogItems() {
        }
 
        // Дубли в самой форме
-       if (seenInForm.has(tkd)) {
+       if (seenInForm.has(tkdKey)) {
          errors.push({
            message: `ТКД "${tkd}" дублируется в этом же адресе`,
            type: 'duplicate-form'
          });
        } else {
-         seenInForm.add(tkd);
+         seenInForm.add(tkdKey);
        }
 
-       // Дубли в других адресах
-       if (existingMap.has(tkd)) {
-         const existingAddr = existingMap.get(tkd);
+       // Дубли в других адресах этой же зоны
+       if (existingMap.has(tkdKey)) {
+         const existingAddr = existingMap.get(tkdKey);
          errors.push({
-           message: `ТКД "${tkd}" уже используется по адресу: ${existingAddr}`,
+           message: `ТКД "${tkd}" уже используется в этой зоне по адресу: ${existingAddr}`,
            type: 'duplicate-zone',
            address: existingAddr
          });
@@ -1810,36 +2046,14 @@ function showValidationErrors(errors, options = {}) {
       }
 
       const isAndroid = /Android/i.test(ua);
+      const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}&travelmode=driving`;
 
-      const openSearchUrl = () => {
-        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
-        window.location.href = mapsUrl;
-      };
-
-      const openDirections = (lat, lng) => {
-        if (isAndroid) {
-          const fallbackUrl = encodeURIComponent(`https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${encodeURIComponent(address)}&dir_action=navigate`);
-          window.location.href = `intent://maps.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${encodeURIComponent(address)}&dir_action=navigate#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;S.browser_fallback_url=${fallbackUrl};end`;
-        } else {
-          window.open(`https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${encodeURIComponent(address)}&dir_action=navigate`, '_blank');
-        }
-      };
-
-      if (!navigator.geolocation) {
-        openSearchUrl();
+      if (isAndroid) {
+        window.location.href = directionsUrl;
         return;
       }
 
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          openDirections(position.coords.latitude, position.coords.longitude);
-        },
-        () => {
-          console.warn('Геолокация не доступна');
-          openSearchUrl();
-        },
-        { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 }
-      );
+      window.open(directionsUrl, '_blank', 'noopener,noreferrer');
     }
 
     function showZoneAccessView() {
@@ -1872,14 +2086,29 @@ function showValidationErrors(errors, options = {}) {
         const mapSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>';
         const chevronSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
-        addressesEl.innerHTML = addresses.map((addr, idx) => {
+        const getAddressSortKey = (rawAddr) => {
+          return String(formatAddress(rawAddr) || rawAddr || '')
+            .trim()
+            .replace(/^(?:вул\.?|ул\.?|улица|вулиця|просп\.?|пр-т\.?|пр\.?|бул\.?|б-р\.?|бульв\.?|пров\.?|пер\.?|пл\.?)\s+/i, '')
+            .trim();
+        };
+
+        const sortedAddresses = addresses
+          .map((addr, idx) => ({ addr, idx }))
+          .sort((a, b) => {
+            const keyA = getAddressSortKey(a.addr && a.addr.address);
+            const keyB = getAddressSortKey(b.addr && b.addr.address);
+            return keyA.localeCompare(keyB, ['uk', 'ru'], { numeric: true, sensitivity: 'base' });
+          });
+
+        addressesEl.innerHTML = sortedAddresses.map(({ addr, idx }, displayPos) => {
           const accessHtml = buildAddressCardAccessHtml(addr);
 
           return `
           <div class="address-card" data-idx="${idx}">
             <div class="address-card__header">
               <div class="address-card__info">
-                <span class="address-card__index">${idx + 1}.</span>
+                <span class="address-card__index">${displayPos + 1}.</span>
                 <span class="address-card__pin">${pinSvg}</span>
                 <span class="address-card__street">${escapeHtml(formatAddress(addr.address))}</span>
               </div>
@@ -1892,16 +2121,19 @@ function showValidationErrors(errors, options = {}) {
               </div>
              </div>
              <div class="address-card__details">
-               ${buildAddressCardTkdDetails(addr)}
+               ${buildAddressCardTkdDetails(addr, idx)}
              </div>
           </div>
         `;
         }).join('');
         
-        addressesEl.querySelectorAll('.address-card__edit-btn').forEach(btn => {
+        addressesEl.querySelectorAll('.address-card__edit-btn, .house-tkd-box--add').forEach(btn => {
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            showZoneAccessEdit(false, parseInt(btn.dataset.editIdx, 10));
+            const idx = parseInt(btn.dataset.editIdx, 10);
+            if (Number.isInteger(idx) && idx >= 0) {
+              showZoneAccessEdit(false, idx);
+            }
           });
         });
         
@@ -1916,7 +2148,10 @@ function showValidationErrors(errors, options = {}) {
           header.addEventListener('click', (e) => {
             if (e.target.closest('button, a')) return;
             const card = header.closest('.address-card');
-            if (card) card.classList.toggle('expanded');
+            if (card) {
+              card.classList.toggle('expanded');
+              if (card.classList.contains('expanded')) scrollHouseSchemaToFirstTkd(card);
+            }
           });
         });
 
@@ -1927,6 +2162,7 @@ function showValidationErrors(errors, options = {}) {
             const card = addressesEl.querySelector(`.address-card[data-idx="${idx}"]`);
             if (card) {
               card.classList.toggle('expanded');
+              if (card.classList.contains('expanded')) scrollHouseSchemaToFirstTkd(card);
             }
           });
         });
@@ -1934,6 +2170,13 @@ function showValidationErrors(errors, options = {}) {
         addressesEl.querySelectorAll('.address-card__access-item--phone').forEach(link => {
           link.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (link.classList.contains('address-card__access-item--multi-phone')) {
+              e.preventDefault();
+              try {
+                const phones = JSON.parse(link.dataset.phones || '[]');
+                openPhonePickerModal(link.dataset.raw || '', phones);
+              } catch (_) {}
+            }
           });
         });
 
@@ -2052,23 +2295,41 @@ const addresses = zoneAccessData[currentZoneNum] || [];
       }
      if (idxInputEl) idxInputEl.value = editIdx >= 0 ? editIdx : '';
 
-     // Показываем блок ТКД только при редактировании существующего адреса
+     // Показываем блок ТКД и при добавлении, и при редактировании адреса
      if (tkdFieldEl) {
-       tkdFieldEl.style.display = editIdx >= 0 ? 'flex' : 'none';
+       tkdFieldEl.style.display = 'block';
      }
      if (zoneFormVoiceBtnEl) {
        zoneFormVoiceBtnEl.style.display = editIdx >= 0 ? 'none' : 'inline-flex';
      }
 
-     // Заполняем ТКД-поля только если редактируем существующий адрес
-     if (editIdx >= 0 && addr && addr.tkdEntries) {
+     if (editIdx >= 0 && addr && addr.tkdEntries && addr.tkdEntries.length) {
        if (tkdContainer) {
          mountTkdFormRows(tkdContainer, addr.tkdEntries);
        }
-     } else {
-       // Очищаем форму ТКД при добавлении нового
-       if (tkdContainer) {
-         mountTkdFormRows(tkdContainer, []);
+     } else if (tkdContainer) {
+       tkdContainer.innerHTML = '';
+     }
+
+     const auditEl = document.getElementById('zone-edit-audit');
+     if (auditEl) {
+       if (!addNew && addr && addr.audit) {
+         const info = normalizeAuditInfo(addr.audit);
+         if (info.updatedAt && info.updatedAt !== info.createdAt) {
+           const actor = info.updatedBy || info.createdBy || 'Неизвестно';
+           auditEl.textContent = `Обновил: ${actor} · ${formatAuditTimestamp(info.updatedAt)}`;
+           auditEl.style.display = 'block';
+         } else if (info.createdAt) {
+           const actor = info.createdBy || 'Неизвестно';
+           auditEl.textContent = `Добавил: ${actor} · ${formatAuditTimestamp(info.createdAt)}`;
+           auditEl.style.display = 'block';
+         } else {
+           auditEl.textContent = '';
+           auditEl.style.display = 'none';
+         }
+       } else {
+         auditEl.textContent = '';
+         auditEl.style.display = 'none';
        }
      }
 
@@ -2090,12 +2351,36 @@ if (editFormEl) editFormEl.style.display = 'flex';
      });
    }
 
+   const canAppendNewTkdRow = (container) => {
+     if (!container) return false;
+     const rows = container.querySelectorAll('.tkd-form-row');
+     if (!rows.length) return true;
+     const check = validateTkdForm(container);
+     if (!check.valid) {
+       showToast(check.errors[0] || 'Заполни все поля ТКД', 'info');
+       return false;
+     }
+     const lastRow = rows[rows.length - 1];
+     const en = lastRow.querySelector('.tkd-form-entrance')?.value.trim() || '';
+     const tkd = lastRow.querySelector('.tkd-form-tkd')?.value.trim() || '';
+     const pl = lastRow.querySelector('.tkd-form-place')?.value.trim() || '';
+     if (!en && (!tkd || /^\d+_$/.test(tkd)) && !pl) {
+       lastRow.querySelectorAll('.zone-input').forEach((inp) => inp.classList.add('input-error'));
+       showToast('Заполни подъезд, номер ТКД и расположение', 'info');
+       return false;
+     }
+     return true;
+   };
+
    const btnAddTkdRow = document.getElementById('btn-add-tkd-row');
    if (btnAddTkdRow) {
      btnAddTkdRow.addEventListener('click', (e) => {
        e.stopPropagation();
        const container = document.getElementById('tkd-entries-container');
-       if (container) container.appendChild(createTkdFormRowEl({}, false));
+       if (canAppendNewTkdRow(container)) {
+         const isFirst = container.querySelectorAll('.tkd-form-row').length === 0;
+         container.appendChild(createTkdFormRowEl({}, isFirst, currentZoneNum ? String(currentZoneNum) : ''));
+       }
      });
    }
 
@@ -2174,32 +2459,43 @@ if (editFormEl) editFormEl.style.display = 'flex';
         return;
       }
 
+      const excludeAddressIdx = editIdx !== '' ? parseInt(editIdx, 10) : -1;
+      const dupAddr = findDuplicateAddress(currentZoneNum, normalizedAddress, excludeAddressIdx);
+      if (dupAddr) {
+        addressInputEl.classList.add('input-error');
+        const msg = dupAddr.sameZone
+          ? `Такой адрес уже есть в Зоне ${dupAddr.zoneNum}: «${dupAddr.address}»`
+          : `Похожий адрес уже есть в Зоне ${dupAddr.zoneNum}: «${dupAddr.address}»`;
+        showToast(msg, 'info');
+        return;
+      }
+
      // Initialize array if not exists
      if (!zoneAccessData[currentZoneNum]) {
        zoneAccessData[currentZoneNum] = [];
      }
 
-      // Собираем и валидируем TKD-entries только при редактировании
+      // Собираем и валидируем TKD-entries (и при добавлении, и при редактировании)
       let tkdEntries = [];
-      if (editIdx !== '') {
-        // Проверка заполненности всех полей в форме
-        const formValidation = validateTkdForm();
+      const tkdFormContainer = document.getElementById('tkd-entries-container');
+      if (tkdFormContainer && tkdFormContainer.querySelectorAll('.tkd-form-row').length > 0) {
+        const formValidation = validateTkdForm(tkdFormContainer);
         if (!formValidation.valid) {
-          // Просто подсвечиваем поля красным, не показываем модальное окно
+          if (formValidation.errors && formValidation.errors.length) {
+            showToast(formValidation.errors[0], 'info');
+          }
           return;
         }
 
-        // Сбор данных (только полные строки)
-        tkdEntries = collectTkdEntriesFromForm();
+        tkdEntries = collectTkdEntriesFromForm(tkdFormContainer);
 
-        // Проверка уникальности и префиксов (показываем модальное окно)
-        const validationErrors = validateTkdEntries(tkdEntries, currentZoneNum, parseInt(editIdx, 10));
-        if (validationErrors.length > 0) {
-          showValidationErrors(validationErrors);
-          return;
+        if (tkdEntries.length > 0) {
+          const validationErrors = validateTkdEntries(tkdEntries, currentZoneNum, excludeAddressIdx);
+          if (validationErrors.length > 0) {
+            showValidationErrors(validationErrors);
+            return;
+          }
         }
-      } else {
-        tkdEntries = [];
       }
 
 const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt(editIdx, 10)] : null;
@@ -2966,63 +3262,295 @@ saveZoneAccessData();
   }
 
   const ADDRESS_STOP_WORDS_KEYS = new Set([
-    'ул', 'улица', 'вул', 'вулиця', 'просп', 'пр', 'проспект',
-    'пер', 'переулок', 'пров', 'провулок', 'бул', 'бульвар',
-    'пл', 'площадь', 'площа', 'буд', 'дом', 'кв', 'подъезд', 'под'
+    'ул', 'улица', 'вул', 'вулиця', 'просп', 'пр', 'прт', 'проспект',
+    'пер', 'переулок', 'пров', 'провулок', 'бул', 'бр', 'бульв', 'бульвар',
+    'пл', 'площадь', 'площа', 'буд', 'дом', 'кв', 'подъезд', 'подезд', 'под'
   ]);
 
+  const EN_TO_RU_LAYOUT_MAP = {
+    q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з',
+    '[': 'х', ']': 'ъ', a: 'ф', s: 'ы', d: 'в', f: 'а', g: 'п', h: 'р', j: 'о', k: 'л', l: 'д',
+    ';': 'ж', "'": 'э', z: 'я', x: 'ч', c: 'с', v: 'м', b: 'и', n: 'т', m: 'ь',
+    ',': 'б', '.': 'ю', '`': 'ё',
+  };
+
+  function convertEnLayoutToCyr(str) {
+    let out = '';
+    for (const ch of String(str || '')) {
+      const lower = ch.toLowerCase();
+      out += EN_TO_RU_LAYOUT_MAP[lower] || lower;
+    }
+    return out;
+  }
+
+  function transliterateLatinToCyr(str) {
+    let s = String(str || '').toLowerCase();
+    if (!/[a-z]/.test(s)) return s;
+    const multi = [
+      ['shch', 'щ'], ['sch', 'щ'], ['zh', 'ж'], ['ch', 'ч'], ['sh', 'ш'],
+      ['kh', 'х'], ['ts', 'ц'], ['yu', 'ю'], ['ju', 'ю'], ['iu', 'ю'],
+      ['ya', 'я'], ['ja', 'я'], ['ia', 'я'], ['ye', 'е'], ['je', 'е'],
+      ['ie', 'е'], ['yo', 'е'], ['jo', 'е'], ['yi', 'и'],
+    ];
+    for (const [lat, cyr] of multi) {
+      s = s.split(lat).join(cyr);
+    }
+    const single = {
+      a: 'а', b: 'б', c: 'к', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'г',
+      i: 'и', j: 'и', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п',
+      q: 'к', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', w: 'в', x: 'кс',
+      y: 'и', z: 'з',
+    };
+    let out = '';
+    for (const ch of s) {
+      out += single[ch] || ch;
+    }
+    return out;
+  }
+
   function normalizeCyrillicForKeys(str) {
-    return String(str || '')
-      .toLowerCase()
-      .replace(/[іїй]/g, 'и')
-      .replace(/є/g, 'е')
+    return transliterateLatinToCyr(String(str || '').toLowerCase())
+      .replace(/[іїйы]/g, 'и')
+      .replace(/[єёэ]/g, 'е')
       .replace(/ґ/g, 'г')
-      .replace(/ё/g, 'е')
       .replace(/[ьъ'’ʼ`"]/g, '')
+      .replace(/[-–—]/g, ' ')
       .replace(/[,.;:!?()]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
   }
 
+  const SMART_SYNONYM_MAP = (() => {
+    const groups = [
+      ['перемог', 'перемоги', 'перемога', 'побед', 'победы', 'победи', 'победа'],
+      ['рокив', 'роков', 'року', 'лет'],
+      ['героив', 'героев', 'герои'],
+      ['маидан', 'маидана', 'маидану', 'майдан', 'майдана', 'майдану'],
+      ['чорновол', 'чорновола', 'черновол', 'черновола', 'черновил', 'чорновил'],
+      ['митниц', 'митниця', 'митници', 'митницька', 'таможн', 'таможня'],
+      ['сумгаитск', 'сумгаитска', 'сумгаитская', 'сумгаитскои'],
+      ['симиренкивск', 'симиренкивска', 'симиренковская', 'симиренковска'],
+      ['шевченк', 'шевченко', 'шевченка'],
+      ['хмельницк', 'хмельницкого', 'хмельницького'],
+      ['благовисн', 'благовисна', 'благовестная', 'благовестна'],
+      ['небесн', 'небесна', 'небеснои', 'небесной'],
+      ['святотроицк', 'святотроицка', 'святотроицкая'],
+      ['вокзал', 'вокзальна', 'вокзальная'],
+      ['зелен', 'зелена', 'зеленая'],
+      ['олександр', 'александр', 'саша'],
+      ['микола', 'николаи', 'николай', 'коля'],
+      ['володимир', 'владимир', 'вова'],
+      ['дмитр', 'дмитро', 'дмитрии', 'дмитрий'],
+      ['серги', 'сергии', 'сергеи', 'сергей'],
+      ['андри', 'андрии', 'андреи', 'андрей'],
+      ['витали', 'виталии', 'виталий'],
+    ];
+    const map = new Map();
+    groups.forEach((group) => {
+      const canon = normalizeCyrillicForKeys(group[0]);
+      group.forEach((word) => {
+        const key = normalizeCyrillicForKeys(word);
+        if (key) map.set(key, canon);
+      });
+    });
+    return map;
+  })();
+
+  function getCanonicalWord(token) {
+    if (SMART_SYNONYM_MAP.has(token)) return SMART_SYNONYM_MAP.get(token);
+    return token;
+  }
+
+  function stripSlavicEnding(token) {
+    if (token.length < 5) return token;
+    return token.replace(/(?:ская|ска|скии|ски|ского|скои|ои|ого|ая|яя|ов|ев|ин|ив|ам|ах|а|я|у|ю|и|е|о)$/, '') || token;
+  }
+
+  function phoneticFold(token) {
+    return String(token || '')
+      .replace(/о/g, 'а')
+      .replace(/е/g, 'и')
+      .replace(/([а-яa-z0-9])\1+/g, '$1');
+  }
+
   function levenshteinKeys(a, b) {
     if (a === b) return 0;
-    if (!a.length) return b.length;
-    if (!b.length) return a.length;
-    const dp = new Array(b.length + 1);
-    for (let j = 0; j <= b.length; j++) dp[j] = j;
-    for (let i = 1; i <= a.length; i++) {
-      let prev = dp[0];
-      dp[0] = i;
-      for (let j = 1; j <= b.length; j++) {
-        const tmp = dp[j];
-        dp[j] = a[i - 1] === b[j - 1]
-          ? prev
-          : 1 + Math.min(prev, dp[j], dp[j - 1]);
-        prev = tmp;
+    const al = a.length;
+    const bl = b.length;
+    if (!al) return bl;
+    if (!bl) return al;
+    const dp = Array.from({ length: al + 1 }, () => new Array(bl + 1));
+    for (let i = 0; i <= al; i++) dp[i][0] = i;
+    for (let j = 0; j <= bl; j++) dp[0][j] = j;
+    for (let i = 1; i <= al; i++) {
+      for (let j = 1; j <= bl; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        let val = Math.min(
+          dp[i - 1][j] + 1,
+          dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + cost
+        );
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          val = Math.min(val, dp[i - 2][j - 2] + 1);
+        }
+        dp[i][j] = val;
       }
     }
-    return dp[b.length];
+    return dp[al][bl];
+  }
+
+  function scoreTokenAgainstTargets(queryToken, targetTokens) {
+    if (!queryToken || !targetTokens.length) return -1;
+
+    // Numeric / house-number token (e.g. "2", "24/1", "30")
+    if (/^\d+(?:\/\d+)?$/.test(queryToken)) {
+      let best = -1;
+      for (const t of targetTokens) {
+        if (t === queryToken) return 0;
+        if (t.startsWith(queryToken + '/') || t.replace(/[^\d/]/g, '') === queryToken) {
+          best = best < 0 ? 1 : Math.min(best, 1);
+        } else if (queryToken.length >= 2 && /^\d+$/.test(t) && t.startsWith(queryToken)) {
+          best = best < 0 ? 2.5 : Math.min(best, 2.5);
+        }
+      }
+      return best;
+    }
+
+    const qCanon = getCanonicalWord(queryToken);
+    const qStem = stripSlavicEnding(qCanon);
+    const qPhon = phoneticFold(qCanon);
+    let best = -1;
+    const consider = (s) => {
+      if (s >= 0 && (best < 0 || s < best)) best = s;
+    };
+
+    for (const t of targetTokens) {
+      if (!t || /^\d+(?:\/\d+)?$/.test(t)) continue;
+      if (t === queryToken) return 0;
+      if (t.startsWith(queryToken)) {
+        consider(1);
+        continue;
+      }
+
+      const tCanon = getCanonicalWord(t);
+      if (tCanon === qCanon) {
+        consider(1.2);
+        continue;
+      }
+      if (tCanon.startsWith(qCanon) || (qCanon.length >= 4 && qCanon.startsWith(tCanon))) {
+        consider(1.8);
+        continue;
+      }
+
+      const tStem = stripSlavicEnding(tCanon);
+      if (qStem.length >= 3 && (tStem === qStem || tStem.startsWith(qStem) || t.startsWith(qStem))) {
+        consider(2.2);
+        continue;
+      }
+
+      if (queryToken.length >= 3 && t.includes(queryToken)) {
+        consider(2.8);
+        continue;
+      }
+
+      // Phonetic exact / prefix (e.g. чарнавола -> чорновола, тараскава -> тараскова)
+      const tPhon = phoneticFold(tCanon);
+      if (qPhon.length >= 3 && (tPhon === qPhon || tPhon.startsWith(qPhon))) {
+        consider(3.5);
+        continue;
+      }
+
+      // Fuzzy Damerau-Levenshtein (typos, swapped letters, missing/extra letters)
+      if (qCanon.length >= 3 && tCanon.length >= 3) {
+        const maxDist = qCanon.length >= 8 ? 3 : qCanon.length >= 5 ? 2 : 1;
+        const dFull = levenshteinKeys(qCanon, tCanon);
+        if (dFull <= maxDist) {
+          consider(4 + dFull * 2);
+        } else if (qStem.length >= 4 && tStem.length >= 4) {
+          const stemMax = qStem.length >= 7 ? 2 : 1;
+          const dStem = levenshteinKeys(qStem, tStem);
+          if (dStem <= stemMax) consider(4.5 + dStem * 2);
+        }
+
+        // Prefix fuzzy match for misspelled partial words (e.g. "тарак" -> "тараскова")
+        if (qCanon.length >= 4 && tCanon.length > qCanon.length) {
+          const prefDist = levenshteinKeys(qCanon, tCanon.slice(0, qCanon.length));
+          const prefMax = qCanon.length >= 7 ? 2 : 1;
+          if (prefDist <= prefMax) consider(5 + prefDist * 2);
+        }
+
+        // Phonetic fuzzy fallback (e.g. "сумгоитска", "шефченка")
+        if (qPhon.length >= 4 && tPhon.length >= 4) {
+          const pMax = qPhon.length >= 7 ? 2 : 1;
+          const dPhon = levenshteinKeys(qPhon, tPhon);
+          if (dPhon <= pMax) {
+            consider(5.5 + dPhon * 2);
+          } else if (tPhon.length > qPhon.length) {
+            const dpPref = levenshteinKeys(qPhon, tPhon.slice(0, qPhon.length));
+            if (dpPref <= 1) consider(6 + dpPref * 2);
+          }
+        }
+      }
+    }
+
+    return best;
+  }
+
+  function smartMatchScore(rawQuery, rawTarget) {
+    const qRaw = String(rawQuery || '').trim();
+    const tRaw = String(rawTarget || '').trim();
+    if (!qRaw || !tRaw) return -1;
+
+    const normTarget = normalizeCyrillicForKeys(tRaw);
+    if (!normTarget) return -1;
+    const targetTokens = normTarget.split(/\s+/).filter(Boolean);
+    if (!targetTokens.length) return -1;
+
+    const queryVariants = [{ text: normalizeCyrillicForKeys(qRaw), penalty: 0 }];
+    if (/[a-z\[\];',.`]/i.test(qRaw)) {
+      const layoutNorm = normalizeCyrillicForKeys(convertEnLayoutToCyr(qRaw));
+      if (layoutNorm && layoutNorm !== queryVariants[0].text) {
+        queryVariants.push({ text: layoutNorm, penalty: 0.4 });
+      }
+    }
+
+    let bestScore = -1;
+    for (const variant of queryVariants) {
+      if (!variant.text) continue;
+
+      if (normTarget.includes(variant.text)) {
+        const subScore = (normTarget.startsWith(variant.text) ? 0 : 0.8) + variant.penalty;
+        if (bestScore < 0 || subScore < bestScore) bestScore = subScore;
+        continue;
+      }
+
+      const rawTokens = variant.text.split(/\s+/).filter(Boolean);
+      const meaningfulTokens = rawTokens.filter((t) => !ADDRESS_STOP_WORDS_KEYS.has(t));
+      const tokens = meaningfulTokens.length ? meaningfulTokens : rawTokens;
+      if (!tokens.length) continue;
+
+      let total = variant.penalty;
+      let allMatched = true;
+      for (const qt of tokens) {
+        const ts = scoreTokenAgainstTargets(qt, targetTokens);
+        if (ts < 0) {
+          allMatched = false;
+          break;
+        }
+        total += ts;
+      }
+
+      if (allMatched) {
+        const avg = total / tokens.length + (tokens.length > 1 ? 0 : 0.2);
+        if (bestScore < 0 || avg < bestScore) bestScore = avg;
+      }
+    }
+
+    return bestScore;
   }
 
   function addressTokenMatches(queryToken, targetTokens) {
-    if (!queryToken) return false;
-    if (/^\d+(?:\/\d+)?$/.test(queryToken)) {
-      return targetTokens.some((t) => {
-        if (t === queryToken || t.startsWith(queryToken + '/')) return true;
-        return t.replace(/[^\d/]/g, '') === queryToken;
-      });
-    }
-    const qStem = queryToken.length >= 5 ? queryToken.slice(0, queryToken.length - 2) : queryToken;
-    return targetTokens.some((t) => {
-      if (t.includes(queryToken) || queryToken.includes(t)) return true;
-      if (qStem.length >= 4 && t.startsWith(qStem)) return true;
-      if (queryToken.length >= 5 && t.length >= 5) {
-        const maxDist = queryToken.length >= 8 ? 2 : 1;
-        if (levenshteinKeys(queryToken, t) <= maxDist) return true;
-        if (qStem.length >= 4 && levenshteinKeys(qStem, t.slice(0, qStem.length)) <= 1) return true;
-      }
-      return false;
-    });
+    return scoreTokenAgainstTargets(queryToken, targetTokens) >= 0;
   }
 
   function getAddressMatchedBundles(rawQuery) {
@@ -3031,24 +3559,16 @@ saveZoneAccessData();
     if (trimmed.length < 2 || !/[a-zа-яёіїєґ]/i.test(trimmed)) return matchedMap;
     if (/^(?:зона|zone)\s*\d*$/i.test(trimmed)) return matchedMap;
 
-    const normQuery = normalizeCyrillicForKeys(trimmed);
-    const rawTokens = normQuery.split(/\s+/).filter(Boolean);
-    const letterTokens = rawTokens.filter((t) => t.length >= 2 && /[a-zа-я]/i.test(t) && !ADDRESS_STOP_WORDS_KEYS.has(t));
-    const houseTokens = rawTokens.filter((t) => /^\d+(?:\/\d+)?$/.test(t) && t.length <= 4);
-    if (!letterTokens.length) return matchedMap;
+    const rawDirectTokens = normalizeCyrillicForKeys(trimmed).split(/\s+/).filter(Boolean);
+    const hasLetterWord = rawDirectTokens.some((t) => t.length >= 2 && /[a-zа-я]/i.test(t) && !ADDRESS_STOP_WORDS_KEYS.has(t));
+    if (!hasLetterWord) return matchedMap;
 
     Object.entries(zoneAccessData || {}).forEach(([, entries]) => {
       if (!Array.isArray(entries)) return;
       entries.forEach((addr) => {
         const addrStr = String((addr && addr.address) || '').trim();
         if (!addrStr) return;
-        const addrTokens = normalizeCyrillicForKeys(addrStr).split(/\s+/).filter(Boolean);
-
-        const allLettersMatch = letterTokens.every((lt) => addressTokenMatches(lt, addrTokens));
-        if (!allLettersMatch) return;
-        if (houseTokens.length > 0 && !houseTokens.every((ht) => addressTokenMatches(ht, addrTokens))) {
-          return;
-        }
+        if (smartMatchScore(trimmed, addrStr) < 0) return;
 
         const tkds = [];
         if (Array.isArray(addr.tkdEntries)) {
@@ -3198,17 +3718,23 @@ saveZoneAccessData();
     // Показываем блок если есть выбранные связки
     selectedBundlesList.classList.add('selected-bundles--visible');
 
+    const countEl = document.getElementById('selected-bundles-count');
+    if (countEl) countEl.textContent = String(selectedBundleIds.size);
+    const takeInlineBtn = document.getElementById('btn-take-selected-bundles');
+    if (takeInlineBtn) takeInlineBtn.textContent = `Взять (${selectedBundleIds.size})`;
+
     selectedBundleIds.forEach((bundleId) => {
       const parts = bundleId.split('_');
       const zoneId = parts.slice(0, 2).join('_');
       const tkdRange = parts.slice(2).join('_');
       const zone = zones.find((z) => z.id === zoneId);
-      const zoneName = zone ? getShortZoneName(zone) : 'Зона неизвестна';
+      const zoneName = zone ? getShortZoneName(zone) : 'Зона';
       const item = document.createElement('div');
       item.className = 'selected-bundles__item';
       item.innerHTML =
-        `<span class="bundle-label">${escapeHtml(zoneName)} — <span class="tkd-label">ТКД ${escapeHtml(tkdRange)}</span></span>` +
-        '<button type="button" class="selected-bundles__remove" aria-label="Убрать">×</button>';
+        `<span class="selected-bundles__zone">${escapeHtml(zoneName)}</span>` +
+        `<span class="selected-bundles__tkd">${escapeHtml(tkdRange)}</span>` +
+        '<button type="button" class="selected-bundles__remove" aria-label="Убрать" title="Убрать">&times;</button>';
       const removeBtn = item.querySelector('.selected-bundles__remove');
       removeBtn.addEventListener('click', () => {
         selectedBundleIds.delete(bundleId);
@@ -3216,6 +3742,24 @@ saveZoneAccessData();
         renderBundleSelect();
       });
       listEl.appendChild(item);
+    });
+  }
+
+  const clearSelectedBundlesBtn = document.getElementById('btn-clear-selected-bundles');
+  if (clearSelectedBundlesBtn) {
+    clearSelectedBundlesBtn.addEventListener('click', () => {
+      if (!selectedBundleIds.size) return;
+      selectedBundleIds.clear();
+      updateSelectedBundlesDisplay();
+      renderBundleSelect();
+    });
+  }
+
+  const takeSelectedBundlesBtn = document.getElementById('btn-take-selected-bundles');
+  if (takeSelectedBundlesBtn) {
+    takeSelectedBundlesBtn.addEventListener('click', () => {
+      if (!selectedBundleIds.size) return;
+      if (btnTake) btnTake.click();
     });
   }
 
@@ -3777,11 +4321,211 @@ saveZoneAccessData();
     });
   }
 
+  let modalCabinetActiveZone = null;
+
+  let bundleViewMode = (() => {
+    try {
+      const saved = localStorage.getItem('keyTrackerBundleView');
+      return saved === 'list' ? 'list' : 'cabinet';
+    } catch (_) {
+      return 'cabinet';
+    }
+  })();
+
+  const toggleBundleViewBtn = document.getElementById('btn-toggle-bundle-view');
+  const syncBundleViewToggleUI = () => {
+    if (!toggleBundleViewBtn) return;
+    const isCabinet = bundleViewMode === 'cabinet';
+    toggleBundleViewBtn.classList.toggle('is-cabinet', isCabinet);
+    const cabIcon = toggleBundleViewBtn.querySelector('.icon-view-cabinet');
+    const listIcon = toggleBundleViewBtn.querySelector('.icon-view-list');
+    if (cabIcon) cabIcon.style.display = isCabinet ? 'none' : '';
+    if (listIcon) listIcon.style.display = isCabinet ? '' : 'none';
+    toggleBundleViewBtn.title = isCabinet ? 'Переключить на список' : 'Переключить на ключницу';
+    toggleBundleViewBtn.setAttribute('aria-label', toggleBundleViewBtn.title);
+    const catalogTitle = document.querySelector('#bundle-catalog-modal .section-title');
+    if (catalogTitle) catalogTitle.textContent = isCabinet ? 'Ключница' : 'Список связок';
+  };
+  syncBundleViewToggleUI();
+  if (toggleBundleViewBtn) {
+    toggleBundleViewBtn.addEventListener('click', () => {
+      bundleViewMode = bundleViewMode === 'cabinet' ? 'list' : 'cabinet';
+      try {
+        localStorage.setItem('keyTrackerBundleView', bundleViewMode);
+      } catch (_) {}
+      syncBundleViewToggleUI();
+      renderBundleSelect();
+    });
+  }
+
+  function formatHeldDuration(takenAt) {
+    if (!takenAt) return null;
+    const diffMs = Date.now() - Number(takenAt);
+    if (!Number.isFinite(diffMs) || diffMs < 24 * 60 * 60 * 1000) return null;
+    const totalHours = Math.floor(diffMs / (60 * 60 * 1000));
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    return {
+      text: hours > 0 ? `${days}д ${hours}ч` : `${days}д`,
+      severity: totalHours >= 48 ? 'danger' : 'warn',
+      totalHours,
+    };
+  }
+
+  function buildHeldDurationBadgeHtml(takenAt) {
+    const info = formatHeldDuration(takenAt);
+    if (!info) return '';
+    return `<span class="held-duration-badge held-duration-badge--${info.severity}" title="Ключ на руках уже ${escapeHtml(info.text)}">${escapeHtml(info.text)}</span>`;
+  }
+
+  function buildBundleToAddressesMap() {
+    const map = new Map(); // bundleId -> [{ zoneNum, addressIdx, addr, tkds: [] }]
+    Object.keys(zoneAccessData || {}).forEach((zoneNum) => {
+      const addresses = zoneAccessData[zoneNum] || [];
+      addresses.forEach((addr, addressIdx) => {
+        const entries = Array.isArray(addr && addr.tkdEntries) ? addr.tkdEntries : [];
+        if (!entries.length) return;
+        const perBundle = new Map();
+        entries.forEach((entry) => {
+          const tkdCode = String((entry && entry.tkd) || '').trim();
+          if (!tkdCode) return;
+          const bInfo = findBundleForTkdCode(tkdCode);
+          if (!bInfo || !bInfo.bundleId) return;
+          if (!perBundle.has(bInfo.bundleId)) perBundle.set(bInfo.bundleId, []);
+          perBundle.get(bInfo.bundleId).push({
+            tkd: tkdCode,
+            entrance: String((entry && entry.entrance) || '').trim(),
+            place: String((entry && entry.place) || '').trim(),
+          });
+        });
+        perBundle.forEach((tkds, bundleId) => {
+          if (!map.has(bundleId)) map.set(bundleId, []);
+          map.get(bundleId).push({ zoneNum, addressIdx, addr, tkds });
+        });
+      });
+    });
+    map.forEach((arr) => {
+      arr.sort((a, b) => formatAddress(a.addr.address).localeCompare(formatAddress(b.addr.address), ['uk', 'ru'], { numeric: true, sensitivity: 'base' }));
+    });
+    return map;
+  }
+
+  function openBundleHousesModal(bundle, housesList) {
+    const items = Array.isArray(housesList) ? housesList : [];
+    if (!items.length) return;
+
+    let overlay = document.getElementById('bundle-houses-modal');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'bundle-houses-modal';
+      overlay.className = 'modal-overlay';
+      overlay.style.display = 'none';
+      overlay.innerHTML = `
+        <div class="modal bundle-houses-modal-card">
+          <div class="modal-header">
+            <div class="zone-modal-title">
+              <span class="zone-modal-title__icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+              <h3 id="bundle-houses-modal-title">Дома связки</h3>
+            </div>
+            <button type="button" class="modal-close zone-modal-close" id="close-bundle-houses-modal" aria-label="Закрыть">&times;</button>
+          </div>
+          <div class="modal-body" id="bundle-houses-modal-body"></div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      const closeFn = () => { overlay.style.display = 'none'; };
+      overlay.querySelector('#close-bundle-houses-modal')?.addEventListener('click', closeFn);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) closeFn(); });
+    }
+
+    const titleEl = overlay.querySelector('#bundle-houses-modal-title');
+    const bodyEl = overlay.querySelector('#bundle-houses-modal-body');
+    const titleLabel = `${bundle.zoneName || ''} · ${bundle.tkdRange || ''}`.trim();
+    if (titleEl) titleEl.textContent = titleLabel;
+
+    const countWord = pluralBundleRu(items.length, 'дом', 'дома', 'домов');
+    const pinSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+    const mapSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>';
+
+    bodyEl.innerHTML = `<p class="bundle-houses-subtitle">Эта связка открывает ${items.length} ${countWord} (нажми на дом, чтобы открыть схему):</p>`;
+
+    items.forEach((h) => {
+      const formattedAddr = formatAddress(h.addr.address);
+      const accessHtml = buildAddressCardAccessHtml(h.addr);
+      const tkdHtml = h.tkds.slice(0, 4).map((t) => {
+        const lbl = t.entrance ? `${t.tkd} · пд. ${t.entrance}` : t.tkd;
+        return `<span class="access-search-item__tkd">${escapeHtml(lbl)}</span>`;
+      }).join('');
+
+      const row = document.createElement('div');
+      row.className = 'bundle-house-row';
+      row.innerHTML = `
+        <div class="bundle-house-row__top">
+          <span class="bundle-house-row__street">${pinSvg}<span>${escapeHtml(formattedAddr)}</span></span>
+          <button type="button" class="access-search-item__map" title="Открыть на карте" aria-label="Открыть на карте">${mapSvg}</button>
+        </div>
+        ${(accessHtml || tkdHtml) ? `<div class="bundle-house-row__meta">${accessHtml}${tkdHtml}</div>` : ''}
+      `;
+
+      row.querySelector('.access-search-item__map')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (formattedAddr) openAddressMap(formattedAddr);
+      });
+
+      row.querySelectorAll('.address-card__access-item--phone').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (link.classList.contains('address-card__access-item--multi-phone')) {
+            e.preventDefault();
+            try {
+              openPhonePickerModal(link.dataset.raw || '', JSON.parse(link.dataset.phones || '[]'));
+            } catch (_) {}
+          }
+        });
+      });
+
+      row.querySelectorAll('.address-card__access-item--code').forEach((codeBtn) => {
+        codeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const code = codeBtn.dataset.code;
+          if (!code) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(() => showToast(`Скопировано: ${code}`, 'success')).catch(() => {});
+          }
+        });
+      });
+
+      row.addEventListener('click', () => {
+        overlay.style.display = 'none';
+        closeBundleCatalogModal();
+        currentZoneNum = parseInt(h.zoneNum, 10);
+        showZoneAccessView();
+        requestAnimationFrame(() => {
+          const targetCard = document.querySelector(`#zone-addresses .address-card[data-idx="${h.addressIdx}"]`);
+          if (targetCard) {
+            targetCard.classList.add('expanded');
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            scrollHouseSchemaToFirstTkd(targetCard);
+          }
+        });
+      });
+
+      bodyEl.appendChild(row);
+    });
+
+    overlay.style.display = 'flex';
+  }
+
   function renderBundleSelect() {
     const zoneId = zoneSelect ? zoneSelect.value : '';
     if (!bundleList) return;
 
     bundleList.innerHTML = '';
+
+    const bundleHousesMap = buildBundleToAddressesMap();
+    const houseIconSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    const hookPegSvg = '<svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="2" y1="2.5" x2="22" y2="2.5" stroke-opacity="0.38"/><path d="M12 2.5v5.5a2.3 2.3 0 1 1-2.3 2.3"/></svg>';
+    const keyTagSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>';
 
     const bundles = zoneId
       ? (zones.find((z) => z.id === zoneId)?.bundles || []).map((range) => ({
@@ -3839,8 +4583,11 @@ saveZoneAccessData();
     const renderListInto = (targetEl, { fromModal = false } = {}) => {
       if (!targetEl) return;
       targetEl.innerHTML = '';
+      const isCabinet = bundleViewMode === 'cabinet';
+      targetEl.classList.toggle('bundle-list--cabinet', isCabinet);
 
       if (!filteredBundles.length) {
+        targetEl.classList.remove('bundle-list--cabinet');
         const empty = document.createElement('div');
         empty.className = 'bundle-empty';
         empty.textContent = bundleFilterMode === 'commented'
@@ -3852,9 +4599,301 @@ saveZoneAccessData();
         return;
       }
 
+      if (isCabinet) {
+        // Group filtered bundles into clear Zone Shelves (like the real key board!)
+        const zoneGroups = [];
+        const groupMap = new Map();
+        filteredBundles.forEach((b) => {
+          const zKey = b.zoneId || b.zoneName || 'other';
+          if (!groupMap.has(zKey)) {
+            const g = { zoneId: b.zoneId, zoneName: b.zoneName, items: [] };
+            groupMap.set(zKey, g);
+            zoneGroups.push(g);
+          }
+          groupMap.get(zKey).items.push(b);
+        });
+
+        const useModalZoneTabs = Boolean(fromModal && !bundleSearchQuery.trim() && zoneGroups.length >= 2);
+        let groupsToRender = zoneGroups;
+        if (useModalZoneTabs) {
+          const validZoneNums = zoneGroups.map((g) => String(getZoneNumberFromZoneId(g.zoneId) || '')).filter(Boolean);
+          if (!modalCabinetActiveZone || !validZoneNums.includes(String(modalCabinetActiveZone))) {
+            modalCabinetActiveZone = validZoneNums[0] || null;
+          }
+          groupsToRender = zoneGroups.filter((g) => String(getZoneNumberFromZoneId(g.zoneId) || '') === String(modalCabinetActiveZone));
+        }
+
+        groupsToRender.forEach((group) => {
+          const zNum = getZoneNumberFromZoneId(group.zoneId);
+          const shelf = document.createElement('div');
+          shelf.className = 'cabinet-zone-shelf';
+          if (zNum) shelf.dataset.zoneNum = String(zNum);
+
+          const freeInGroup = group.items.filter((b) => !(state[b.bundleId] && state[b.bundleId].personName)).length;
+          const rawDisplay = zNum ? String(getZoneDisplayName(zNum) || '') : '';
+          const districtMatch = rawDisplay.match(/->\s*(.+)$/);
+          const districtName = districtMatch ? districtMatch[1].trim() : '';
+
+          const shelfHead = document.createElement('div');
+          shelfHead.className = 'cabinet-zone-shelf__head';
+          shelfHead.innerHTML =
+            `<div class="cabinet-zone-shelf__title-wrap">` +
+              `<span class="cabinet-zone-shelf__badge">${escapeHtml(group.zoneName.toUpperCase())}</span>` +
+              (districtName ? `<span class="cabinet-zone-shelf__district">${escapeHtml(districtName)}</span>` : '') +
+            `</div>` +
+            `<span class="cabinet-zone-shelf__stats">${freeInGroup} / ${group.items.length} на месте</span>`;
+
+          const shelfGrid = document.createElement('div');
+          shelfGrid.className = 'cabinet-zone-shelf__grid';
+
+          group.items.forEach((b) => {
+            const taken = Boolean(state[b.bundleId]?.personName);
+            const bundleState = state[b.bundleId];
+            const isMine = Boolean(taken && currentUser && bundleState.personName === currentUser.name);
+            const durationInfo = taken && bundleState && bundleState.takenAt ? formatHeldDuration(bundleState.takenAt) : null;
+            const bundleHouses = bundleHousesMap.get(b.bundleId) || [];
+            const matchedAddrs = addressMatchedMap.get(b.bundleId);
+
+            const card = document.createElement('label');
+            const isSelected = selectedBundleIds.has(b.bundleId);
+            card.className = 'key-hook-card '
+              + (taken ? (isMine ? 'key-hook-card--mine' : 'key-hook-card--taken') : 'key-hook-card--free')
+              + (isSelected ? ' key-hook-card--selected' : '');
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = b.bundleId;
+            checkbox.checked = isSelected;
+            if (taken) checkbox.disabled = true;
+
+            checkbox.addEventListener('change', () => {
+              if (checkbox.checked) {
+                selectedBundleIds.add(b.bundleId);
+                card.classList.add('key-hook-card--selected');
+              } else {
+                selectedBundleIds.delete(b.bundleId);
+                card.classList.remove('key-hook-card--selected');
+              }
+              const statusEl = card.querySelector('.key-hook__status');
+              if (statusEl && !taken) {
+                statusEl.className = 'key-hook__status ' + (checkbox.checked ? 'key-hook__status--selected' : 'key-hook__status--free');
+                statusEl.textContent = checkbox.checked ? '✓ Взять' : 'На месте';
+              }
+              const otherContainer = fromModal ? bundleList : document.getElementById('bundle-modal-list');
+              if (otherContainer) {
+                const otherCb = otherContainer.querySelector(`input[type="checkbox"][value="${CSS.escape(b.bundleId)}"]`);
+                if (otherCb) {
+                  otherCb.checked = checkbox.checked;
+                  const otherCard = otherCb.closest('.key-hook-card, .bundle-item');
+                  if (otherCard) {
+                    otherCard.classList.toggle('key-hook-card--selected', checkbox.checked);
+                    otherCard.classList.toggle('bundle-item--selected', checkbox.checked);
+                  }
+                }
+              }
+              updateSelectedBundlesDisplay();
+            });
+
+            // 1. Hook / peg
+            const peg = document.createElement('span');
+            peg.className = 'key-hook__peg';
+            peg.innerHTML = hookPegSvg;
+
+            // 2. Compact hanging tag with TKD number right on the tag
+            const tag = document.createElement('div');
+            tag.className = 'key-hook__tag';
+
+            const tkdEl = document.createElement('div');
+            tkdEl.className = 'key-hook__tkd';
+            tkdEl.innerHTML = (!taken ? `<span class="key-hook__key-inline">${keyTagSvg}</span>` : '') + `<span>${escapeHtml(b.tkdRange)}</span>`;
+            tag.appendChild(tkdEl);
+
+            if (matchedAddrs && matchedAddrs.length) {
+              const addrEl = document.createElement('div');
+              addrEl.className = 'key-hook__addr';
+              addrEl.title = matchedAddrs.join(' · ');
+              addrEl.textContent = matchedAddrs[0];
+              tag.appendChild(addrEl);
+            }
+
+            if (bundleState && bundleState.comment) {
+              const cEl = document.createElement('div');
+              cEl.className = 'key-hook__comment';
+              cEl.title = bundleState.comment;
+              cEl.textContent = bundleState.comment;
+              tag.appendChild(cEl);
+            }
+
+            const footer = document.createElement('div');
+            footer.className = 'key-hook__footer';
+            const statusEl = document.createElement('span');
+            if (taken) {
+              statusEl.className = 'key-hook__status ' + (isMine ? 'key-hook__status--mine' : 'key-hook__status--taken');
+              statusEl.textContent = isMine ? 'У тебя' : bundleState.personName;
+            } else if (isSelected) {
+              statusEl.className = 'key-hook__status key-hook__status--selected';
+              statusEl.textContent = '✓ Взять';
+            } else {
+              statusEl.className = 'key-hook__status key-hook__status--free';
+              statusEl.textContent = 'Свободна';
+            }
+            footer.appendChild(statusEl);
+
+            tag.appendChild(footer);
+
+            if (bundleHouses.length) {
+              const hBtn = document.createElement('button');
+              hBtn.type = 'button';
+              hBtn.className = 'bundle-houses-btn';
+              hBtn.title = `Дома этой связки (${bundleHouses.length})`;
+              hBtn.innerHTML = `${houseIconSvg}<span>${bundleHouses.length}</span>`;
+              hBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openBundleHousesModal(b, bundleHouses);
+              });
+              tag.appendChild(hBtn);
+            }
+
+            card.appendChild(checkbox);
+            card.appendChild(peg);
+            card.appendChild(tag);
+
+            if (taken && bundleState && bundleState.personName) {
+              if (fromModal) {
+                card.title = isMine ? 'Эта связка сейчас у тебя' : `Связка у: ${bundleState.personName}`;
+                card.addEventListener('click', (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (isMine) {
+                    showToast('Эта связка сейчас у тебя', 'info');
+                  } else {
+                    const holderObj = Array.isArray(people) ? people.find((p) => p.name === bundleState.personName) : null;
+                    const phonePart = holderObj && holderObj.phone ? ` · ${holderObj.phone}` : '';
+                    showToast(`Связка у: ${bundleState.personName}${phonePart}`, 'info');
+                  }
+                });
+              } else {
+                card.title = `Открыть ключи: ${bundleState.personName}`;
+                card.addEventListener('click', (e) => {
+                  e.preventDefault();
+                  selectedPerson = bundleState.personName;
+                  renderPeople();
+                  renderViewPanel();
+                  if (viewPanel) viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+              }
+            }
+
+            shelfGrid.appendChild(card);
+          });
+
+          shelf.appendChild(shelfHead);
+          shelf.appendChild(shelfGrid);
+          targetEl.appendChild(shelf);
+        });
+
+        if (fromModal) {
+          const jumpBar = document.getElementById('bundle-modal-zone-jump');
+          if (jumpBar) {
+            if (useModalZoneTabs) {
+              jumpBar.innerHTML = '';
+              zoneGroups.forEach((group) => {
+                const zNum = getZoneNumberFromZoneId(group.zoneId);
+                if (!zNum) return;
+                const zStr = String(zNum);
+                const rawDisplay = String(getZoneDisplayName(zNum) || '');
+                const dm = rawDisplay.match(/->\s*(.+)$/);
+                const tip = dm ? `Зона ${zStr} · ${dm[1].trim()}` : `Зона ${zStr}`;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'bundle-zone-jump-btn' + (zStr === String(modalCabinetActiveZone) ? ' is-active' : '');
+                btn.textContent = zStr;
+                btn.title = tip;
+                btn.addEventListener('click', () => {
+                  if (String(modalCabinetActiveZone) === zStr) return;
+                  modalCabinetActiveZone = zStr;
+                  renderBundleSelect();
+                  targetEl.scrollTop = 0;
+                });
+                jumpBar.appendChild(btn);
+              });
+              jumpBar.style.display = 'flex';
+            } else {
+              jumpBar.style.display = 'none';
+              jumpBar.innerHTML = '';
+            }
+          }
+        }
+        return;
+      }
+
+      if (fromModal) {
+        const jumpBar = document.getElementById('bundle-modal-zone-jump');
+        if (jumpBar) {
+          jumpBar.style.display = 'none';
+          jumpBar.innerHTML = '';
+        }
+      }
+
+      let prevListZoneKey = null;
       filteredBundles.forEach((b) => {
+        const curListZoneKey = b.zoneId || b.zoneName || '';
+        if (!zoneId && prevListZoneKey !== null && prevListZoneKey !== curListZoneKey) {
+          const zNum = getZoneNumberFromZoneId(b.zoneId);
+          const rawDisplay = zNum ? String(getZoneDisplayName(zNum) || '') : '';
+          const dm = rawDisplay.match(/->\s*(.+)$/);
+          const dividerLabel = dm ? `${b.zoneName} · ${dm[1].trim()}` : b.zoneName;
+          const divider = document.createElement('div');
+          divider.className = 'bundle-list-zone-divider';
+          divider.innerHTML = `<span>${escapeHtml(dividerLabel)}</span>`;
+          targetEl.appendChild(divider);
+        }
+        prevListZoneKey = curListZoneKey;
+
         const taken = Boolean(state[b.bundleId]?.personName);
         const bundleState = state[b.bundleId];
+        const durationInfo = taken && bundleState && bundleState.takenAt ? formatHeldDuration(bundleState.takenAt) : null;
+        const isBundleOverdue = Boolean(taken && bundleState && bundleState.takenAt && isOverdue(bundleState.takenAt));
+        const bundleHouses = bundleHousesMap.get(b.bundleId) || [];
+        const matchedAddrs = addressMatchedMap.get(b.bundleId);
+
+        const openHolderCard = (e) => {
+          e.preventDefault();
+          if (fromModal) {
+            e.stopPropagation();
+            const isHolderMe = Boolean(currentUser && bundleState.personName === currentUser.name);
+            if (isHolderMe) {
+              showToast('Эта связка сейчас у тебя', 'info');
+            } else {
+              const holderObj = Array.isArray(people) ? people.find((p) => p.name === bundleState.personName) : null;
+              const phonePart = holderObj && holderObj.phone ? ` · ${holderObj.phone}` : '';
+              showToast(`Связка у: ${bundleState.personName}${phonePart}`, 'info');
+            }
+            return;
+          }
+          selectedPerson = bundleState.personName;
+          renderPeople();
+          renderViewPanel();
+          if (viewPanel) viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+
+        const createHousesBtn = () => {
+          if (!bundleHouses.length) return null;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'bundle-houses-btn';
+          btn.title = `Дома этой связки (${bundleHouses.length})`;
+          btn.innerHTML = `${houseIconSvg}<span>${bundleHouses.length}</span>`;
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openBundleHousesModal(b, bundleHouses);
+          });
+          return btn;
+        };
+
+        // Classic list view
         const label = document.createElement('label');
         label.className = 'bundle-item';
         if (selectedBundleIds.has(b.bundleId)) label.classList.add('bundle-item--selected');
@@ -3874,7 +4913,6 @@ saveZoneAccessData();
             selectedBundleIds.delete(b.bundleId);
             label.classList.remove('bundle-item--selected');
           }
-          // Keep checkbox state synced between main list and catalog modal
           const otherContainer = fromModal ? bundleList : document.getElementById('bundle-modal-list');
           if (otherContainer) {
             const otherCb = otherContainer.querySelector(`input[type="checkbox"][value="${CSS.escape(b.bundleId)}"]`);
@@ -3887,7 +4925,6 @@ saveZoneAccessData();
           updateSelectedBundlesDisplay();
         });
 
-        const isBundleOverdue = Boolean(taken && bundleState && bundleState.takenAt && isOverdue(bundleState.takenAt));
         const dot = document.createElement('span');
         dot.className = 'bundle-status-dot ' + (isBundleOverdue ? 'bundle-status-dot--overdue' : (taken ? 'bundle-status-dot--taken' : 'bundle-status-dot--free'));
 
@@ -3899,7 +4936,6 @@ saveZoneAccessData();
           text.innerHTML = `<span class="bundle-item__zone">${escapeHtml(b.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(b.tkdRange)}</span>`;
         }
 
-        const matchedAddrs = addressMatchedMap.get(b.bundleId);
         label.appendChild(checkbox);
         label.appendChild(dot);
         if (matchedAddrs && matchedAddrs.length) {
@@ -3922,6 +4958,9 @@ saveZoneAccessData();
         const meta = document.createElement('span');
         meta.className = 'bundle-item__meta';
 
+        const hBtn = createHousesBtn();
+        if (hBtn) meta.appendChild(hBtn);
+
         if (bundleState && bundleState.comment) {
           const commentSpan = document.createElement('span');
           commentSpan.className = 'bundle-comment';
@@ -3940,21 +4979,9 @@ saveZoneAccessData();
         meta.appendChild(statusBadge);
         label.appendChild(meta);
 
-        // Clicking a taken bundle opens its holder's card directly
         if (taken && bundleState && bundleState.personName) {
           label.title = `Открыть ключи: ${bundleState.personName}`;
-          label.addEventListener('click', (e) => {
-            e.preventDefault();
-            if (fromModal) {
-              closeBundleCatalogModal();
-            }
-            selectedPerson = bundleState.personName;
-            renderPeople();
-            renderViewPanel();
-            if (viewPanel) {
-              viewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-          });
+          label.addEventListener('click', openHolderCard);
         }
 
         targetEl.appendChild(label);
@@ -3976,13 +5003,31 @@ saveZoneAccessData();
   function syncBundleListMaxHeight() {
     if (!bundleList) return;
     requestAnimationFrame(() => {
+      if (bundleList.offsetParent === null) return;
+      if (bundleList.classList.contains('bundle-list--cabinet')) {
+        const shelves = bundleList.querySelectorAll('.cabinet-zone-shelf');
+        if (shelves.length > 1) {
+          const firstShelf = shelves[0];
+          const listStyle = getComputedStyle(bundleList);
+          const padBottom = parseFloat(listStyle.paddingBottom) || 0;
+          const borderTop = parseFloat(listStyle.borderTopWidth) || 0;
+          const borderBottom = parseFloat(listStyle.borderBottomWidth) || 0;
+          const exactShelfH = firstShelf.offsetTop + firstShelf.offsetHeight + padBottom + borderTop + borderBottom;
+          const clampedH = Math.min(Math.max(Math.ceil(exactShelfH), 360), 460);
+          bundleList.style.maxHeight = clampedH + 'px';
+        } else {
+          bundleList.style.maxHeight = 'none';
+        }
+        return;
+      }
       const items = bundleList.querySelectorAll('.bundle-item');
       if (items.length > 5) {
+        const fifth = items[4];
+        if (!fifth || fifth.offsetHeight <= 0) return;
         const listStyle = getComputedStyle(bundleList);
         const padBottom = parseFloat(listStyle.paddingBottom) || 0;
         const borderTop = parseFloat(listStyle.borderTopWidth) || 0;
         const borderBottom = parseFloat(listStyle.borderBottomWidth) || 0;
-        const fifth = items[4];
         const exactHeight = fifth.offsetTop + fifth.offsetHeight + padBottom + borderTop + borderBottom;
         bundleList.style.maxHeight = Math.ceil(exactHeight) + 'px';
       } else {
@@ -4236,9 +5281,11 @@ saveZoneAccessData();
     if (person) {
       if (person.phone) {
         const telHref = String(person.phone).replace(/[^\d+]/g, '');
-        viewPersonPhone.textContent = person.phone;
+        const phoneIconSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+        viewPersonPhone.innerHTML = `${phoneIconSvg}<span>${escapeHtml(person.phone)}</span>`;
+        viewPersonPhone.classList.add('view-person-phone--call');
         viewPersonPhone.href = `tel:${telHref || person.phone}`;
-        viewPersonPhone.style.display = '';
+        viewPersonPhone.style.display = 'inline-flex';
         viewPersonPhone.title = 'Нажми для звонка';
         if (isAdmin() && viewPersonPhoneEdit) {
           viewPersonPhoneEdit.style.display = 'inline-flex';
@@ -4248,18 +5295,21 @@ saveZoneAccessData();
           };
         }
       } else if (isAdmin()) {
+        viewPersonPhone.classList.remove('view-person-phone--call');
         viewPersonPhone.textContent = '+ Добавить телефон';
         viewPersonPhone.href = '#';
-        viewPersonPhone.style.display = '';
+        viewPersonPhone.style.display = 'inline-flex';
         viewPersonPhone.title = 'Нажми для добавления телефона';
         viewPersonPhone.onclick = (e) => {
           e.preventDefault();
           openPhoneEditor();
         };
       } else {
+        viewPersonPhone.classList.remove('view-person-phone--call');
         viewPersonPhone.style.display = 'none';
       }
     } else {
+      viewPersonPhone.classList.remove('view-person-phone--call');
       viewPersonPhone.style.display = 'none';
     }
 
@@ -4319,14 +5369,42 @@ saveZoneAccessData();
     const canReturn = isAdmin() || (currentUser && selectedPerson === currentUser.name);
 
     const countWord = pluralBundleRu(personBundles.length, 'связка', 'связки', 'связок');
+    const syncViewToggleAllBtn = () => {
+      const btn = viewKeysInfo.querySelector('.view-keys-toggle-btn');
+      if (!btn) return;
+      const allSelected = personBundles.every((b) => selectedReturnBundleIds.has(b.bundleId));
+      btn.textContent = allSelected ? 'Снять все' : 'Выбрать все';
+    };
+
     if (canReturn) {
-      viewKeysInfo.textContent = `Всего: ${personBundles.length} ${countWord}. Выбери, какие вернуть:`;
+      const toggleHtml = personBundles.length > 1
+        ? '<button type="button" class="view-keys-toggle-btn">Снять все</button>'
+        : '';
+      viewKeysInfo.innerHTML = `<span class="view-keys-info__text">Всего: <strong>${personBundles.length}</strong> ${countWord} · выбери, какие вернуть</span>${toggleHtml}`;
+      const toggleBtn = viewKeysInfo.querySelector('.view-keys-toggle-btn');
+      if (toggleBtn) {
+        syncViewToggleAllBtn();
+        toggleBtn.addEventListener('click', () => {
+          const allSelected = personBundles.every((b) => selectedReturnBundleIds.has(b.bundleId));
+          personBundles.forEach((b) => {
+            if (allSelected) {
+              selectedReturnBundleIds.delete(b.bundleId);
+            } else {
+              selectedReturnBundleIds.add(b.bundleId);
+            }
+          });
+          viewBundles.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+            cb.checked = !allSelected;
+          });
+          syncViewToggleAllBtn();
+        });
+      }
     } else {
-      viewKeysInfo.textContent = `Всего: ${personBundles.length} ${countWord}`;
+      viewKeysInfo.innerHTML = `<span class="view-keys-info__text">Всего: <strong>${personBundles.length}</strong> ${countWord}</span>`;
     }
 
     viewBundles.innerHTML = '';
-    
+
     // Отображаем ключи сотрудника
     personBundles.forEach((bundle) => {
       const item = document.createElement('div');
@@ -4342,6 +5420,7 @@ saveZoneAccessData();
         } else {
           selectedReturnBundleIds.delete(bundle.bundleId);
         }
+        syncViewToggleAllBtn();
       });
       
       const label = document.createElement('label');
@@ -4371,7 +5450,7 @@ saveZoneAccessData();
     
     const returnBtn = document.createElement('button');
     returnBtn.type = 'button';
-    returnBtn.className = 'btn btn-return';
+    returnBtn.className = 'btn btn-return btn-return--primary';
     returnBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Вернуть</span>';
     returnBtn.addEventListener('click', async () => {
       const bundleIds = Array.from(selectedReturnBundleIds);
@@ -4621,16 +5700,10 @@ saveZoneAccessData();
         let score = -1;
         let matchType = 'address';
 
-        if (!isTkdQuery) {
-          if (fuzzy && typeof fuzzy.matchScore === 'function') {
-            const fs = fuzzy.matchScore(rawQuery, fullAddress);
-            if (fs >= 0) score = fs;
-          }
-          if (score < 0 && fullAddress) {
-            const addrTokens = normalizeCyrillicForKeys(fullAddress).split(/\s+/).filter(Boolean);
-            if (queryTokens.length && queryTokens.every((qt) => addressTokenMatches(qt, addrTokens))) {
-              score = fullAddress.toLowerCase().includes(qLower) ? 1 : 5;
-            }
+        if (!isTkdQuery && fullAddress) {
+          const smartAddrScore = smartMatchScore(rawQuery, fullAddress);
+          if (smartAddrScore >= 0) {
+            score = smartAddrScore;
           }
         }
 
@@ -4647,15 +5720,22 @@ saveZoneAccessData();
 
         if (score < 0 && accessItems.length) {
           const qDigits = qLower.replace(/\D/g, '');
-          const accessHit = accessItems.some((itemText) => {
+          let bestAccessScore = -1;
+          for (const itemText of accessItems) {
             const low = itemText.toLowerCase();
-            if (low.includes(qLower)) return true;
-            if (qDigits.length >= 4 && low.replace(/\D/g, '').includes(qDigits)) return true;
-            if (normQuery.length >= 2 && normalizeCyrillicForKeys(itemText).includes(normQuery)) return true;
-            return false;
-          });
-          if (accessHit) {
-            score = 8;
+            if (low.includes(qLower) || (qDigits.length >= 4 && low.replace(/\D/g, '').includes(qDigits))) {
+              bestAccessScore = 8;
+              break;
+            }
+            if (normQuery.length >= 3) {
+              const s = smartMatchScore(rawQuery, itemText);
+              if (s >= 0 && (bestAccessScore < 0 || s + 9 < bestAccessScore)) {
+                bestAccessScore = s + 9;
+              }
+            }
+          }
+          if (bestAccessScore >= 0) {
+            score = bestAccessScore;
             matchType = 'code';
           }
         }
@@ -4667,6 +5747,7 @@ saveZoneAccessData();
           zoneName: getZoneDisplayName(zoneNum),
           address: fullAddress,
           addressIdx,
+          addr,
           code: codeStr,
           tkdEntries,
           matchType,
@@ -4687,7 +5768,36 @@ saveZoneAccessData();
     accessAddressSearchResults.innerHTML = '';
 
     if (!list.length) {
-      accessAddressSearchResults.innerHTML = '<p class="search-no-results">Ничего не найдено</p>';
+      const rawQ = accessAddressSearchQuery.trim();
+      const canQuickAdd = rawQ.length >= 3 && /[a-zа-яёіїєґ]/i.test(rawQ) && !/^\d+[_-]\d*$/.test(rawQ.replace(/\s+/g, ''));
+      if (canQuickAdd) {
+        const prettyAddr = formatAddress(rawQ);
+        const guessed = guessZoneForAddress(prettyAddr);
+        const zoneTag = guessed ? `<span class="search-quick-add-btn__zone">Зона ${escapeHtml(guessed.zone)}</span>` : '';
+        accessAddressSearchResults.innerHTML = `
+          <div class="search-no-results-box">
+            <p class="search-no-results">Ничего не найдено</p>
+            <button type="button" class="search-quick-add-btn" id="btn-search-quick-add">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Добавить «${escapeHtml(prettyAddr)}»</span>
+              ${zoneTag}
+            </button>
+          </div>
+        `;
+        const quickBtn = accessAddressSearchResults.querySelector('#btn-search-quick-add');
+        if (quickBtn) {
+          quickBtn.addEventListener('click', () => {
+            openAddAddressModal({
+              address: prettyAddr,
+              zone: guessed ? guessed.zone : '',
+              zoneAutoGuessed: Boolean(guessed),
+              focusCode: true,
+            });
+          });
+        }
+      } else {
+        accessAddressSearchResults.innerHTML = '<p class="search-no-results">Ничего не найдено</p>';
+      }
       accessAddressSearchResults.style.display = '';
       return;
     }
@@ -4695,20 +5805,47 @@ saveZoneAccessData();
     list.forEach((item) => {
       const zoneNum = item.zoneNum;
       const formattedAddr = formatAddress(item.address);
-      const tkds = (item.tkdEntries || []).map((e) => String((e && e.tkd) || '').trim()).filter(Boolean);
-      const visibleTkds = tkds.slice(0, 4);
-      const extraTkds = tkds.length > 4 ? tkds.length - 4 : 0;
+      const cleanZoneTitle = String(item.zoneName || '')
+        .replace(/^[^\p{L}\p{N}]+/u, '')
+        .replace(/\s*->\s*/g, ' · ')
+        .trim() || `Зона ${zoneNum}`;
+
+      const validTkdEntries = (item.tkdEntries || []).filter((e) => e && String(e.tkd || '').trim());
+      const showEntranceInline = validTkdEntries.length <= 2;
+      const visibleTkds = validTkdEntries.slice(0, 4);
+      const extraTkds = validTkdEntries.length > 4 ? validTkdEntries.length - 4 : 0;
+
+      const tkdPillsHtml = visibleTkds.map((entry) => {
+        const tkdCode = String(entry.tkd || '').trim();
+        const entrance = String(entry.entrance || '').trim();
+        const place = String(entry.place || '').trim();
+        const label = showEntranceInline && entrance ? `${tkdCode} · пд. ${entrance}` : tkdCode;
+        const tooltipParts = [tkdCode];
+        if (entrance) tooltipParts.push(`Подъезд ${entrance}`);
+        if (place) tooltipParts.push(place);
+        return `<span class="access-search-item__tkd" title="${escapeHtml(tooltipParts.join(' · '))}">${escapeHtml(label)}</span>`;
+      }).join('')
+        + (extraTkds > 0 ? `<span class="access-search-item__tkd">+${extraTkds}</span>` : '');
+
+      // Deduplicated live bundle status pills for this address's TKDs
+      const seenBundleIds = new Set();
+      const bundlePills = [];
+      validTkdEntries.forEach((entry) => {
+        const bundleInfo = findBundleForTkdCode(entry.tkd);
+        if (bundleInfo && bundleInfo.bundleId && !seenBundleIds.has(bundleInfo.bundleId)) {
+          seenBundleIds.add(bundleInfo.bundleId);
+          const pillHtml = buildTkdBundlePillHtml(bundleInfo);
+          if (pillHtml) bundlePills.push(pillHtml);
+        }
+      });
+      const bundlePillsHtml = bundlePills.join('');
+
+      const accessHtml = item.addr ? buildAddressCardAccessHtml(item.addr) : '';
 
       const el = document.createElement('div');
       el.className = 'access-search-item';
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
-
-      const tkdPillsHtml = visibleTkds.map((t) => `<span class="access-search-item__tkd">${escapeHtml(t)}</span>`).join('')
-        + (extraTkds > 0 ? `<span class="access-search-item__tkd">+${extraTkds}</span>` : '');
-      const codeHtml = item.code
-        ? `<span class="access-search-item__code"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>${escapeHtml(item.code)}</span></span>`
-        : '';
 
       el.innerHTML = `
         <div class="access-search-item__top">
@@ -4717,11 +5854,11 @@ saveZoneAccessData();
             <span class="access-search-item__street">${escapeHtml(formattedAddr)}</span>
           </div>
           <div class="access-search-item__right">
-            <span class="access-search-item__zone">Зона ${escapeHtml(zoneNum)}</span>
+            <span class="access-search-item__zone">${escapeHtml(cleanZoneTitle)}</span>
             <button type="button" class="access-search-item__map" title="Открыть на карте" aria-label="Открыть на карте"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></button>
           </div>
         </div>
-        ${(codeHtml || tkdPillsHtml) ? `<div class="access-search-item__meta">${codeHtml}${tkdPillsHtml}</div>` : ''}
+        ${(accessHtml || tkdPillsHtml || bundlePillsHtml) ? `<div class="access-search-item__meta">${accessHtml}${tkdPillsHtml}${bundlePillsHtml}</div>` : ''}
       `;
 
       const mapBtn = el.querySelector('.access-search-item__map');
@@ -4732,6 +5869,51 @@ saveZoneAccessData();
         });
       }
 
+      el.querySelectorAll('.address-card__access-item--phone').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (link.classList.contains('address-card__access-item--multi-phone')) {
+            e.preventDefault();
+            try {
+              const phones = JSON.parse(link.dataset.phones || '[]');
+              openPhonePickerModal(link.dataset.raw || '', phones);
+            } catch (_) {}
+          }
+        });
+      });
+
+      el.querySelectorAll('.address-card__access-item--code').forEach((codeBtn) => {
+        codeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const code = codeBtn.dataset.code;
+          if (!code) return;
+          const fallbackCopy = (text) => {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.top = '0';
+            textArea.style.left = '0';
+            textArea.style.opacity = '0';
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+              document.execCommand('copy');
+              showToast(`Скопировано: ${text}`, 'success');
+            } catch (_) {
+              showToast('Не удалось скопировать', 'info');
+            }
+            document.body.removeChild(textArea);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code)
+              .then(() => showToast(`Скопировано: ${code}`, 'success'))
+              .catch(() => fallbackCopy(code));
+          } else {
+            fallbackCopy(code);
+          }
+        });
+      });
+
       const openTargetAddress = () => {
         currentZoneNum = parseInt(zoneNum, 10);
         showZoneAccessView();
@@ -4740,12 +5922,14 @@ saveZoneAccessData();
           if (targetCard) {
             targetCard.classList.add('expanded');
             targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            scrollHouseSchemaToFirstTkd(targetCard);
           }
         });
       };
 
       el.addEventListener('click', openTargetAddress);
       el.addEventListener('keydown', (e) => {
+        if (e.target !== el) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           openTargetAddress();
@@ -4801,22 +5985,268 @@ const voiceInputBtnZoneForm = document.getElementById('voice-input-zone-form');
 const editFormAddress = document.getElementById('access-form-address');
 const editFormCode = document.getElementById('access-form-code');
 
-if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
-    const aiVoiceParser = typeof window.VoiceInput.createAiParser === 'function'
-      ? window.VoiceInput.createAiParser({
-          endpoint: '/api/voice/parse',
-          getAuthToken: () => (window.api && window.api.token ? window.api.token : ''),
-        })
-      : null;
+const VALID_ACCESS_ZONES_SET = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '15', '16', '17', '18']);
 
+function extractStreetOnly(rawAddr) {
+  let s = String(rawAddr || '').trim();
+  if (!s) return '';
+  // Remove trailing house number (e.g. ", 42", " 42/1", " 42а"), keeping leading numbers like "30 років Перемоги"
+  s = s.replace(/(?:,\s*|\s+)(?:д\.?|дом|буд\.?)?\s*\d+[а-яіїєґa-z]?(?:\s*\/\s*\d+[а-яіїєґa-z]?)?\s*$/i, '').trim();
+  s = s.replace(/,+\s*$/, '').trim();
+  return s;
+}
+
+function guessZoneForAddress(rawAddress, tkdCode) {
+  const tkdStr = String(tkdCode || '').trim();
+  if (tkdStr) {
+    const tm = tkdStr.match(/^(\d{1,2})\s*[_-]\s*\d+/);
+    if (tm && VALID_ACCESS_ZONES_SET.has(tm[1])) {
+      return { zone: tm[1], reason: 'tkd' };
+    }
+  }
+
+  const streetPart = extractStreetOnly(rawAddress);
+  const normStreet = normalizeCyrillicForKeys(streetPart);
+  if (!normStreet || normStreet.length < 3) return null;
+
+  const zoneStats = new Map(); // zoneNum -> { bestScore, count }
+  Object.keys(zoneAccessData || {}).forEach((zNum) => {
+    if (!VALID_ACCESS_ZONES_SET.has(String(zNum))) return;
+    const entries = zoneAccessData[zNum] || [];
+    for (const entry of entries) {
+      const existingStreet = extractStreetOnly(entry && entry.address);
+      if (!existingStreet) continue;
+      const sc = smartMatchScore(streetPart, existingStreet);
+      if (sc >= 0 && sc <= 5.5) {
+        const cur = zoneStats.get(String(zNum)) || { bestScore: Infinity, count: 0 };
+        cur.bestScore = Math.min(cur.bestScore, sc);
+        cur.count += 1;
+        zoneStats.set(String(zNum), cur);
+      }
+    }
+  });
+
+  if (!zoneStats.size) return null;
+  let bestZone = null;
+  let bestRank = null;
+  zoneStats.forEach((stat, zNum) => {
+    if (!bestRank || stat.bestScore < bestRank.bestScore - 0.5 || (Math.abs(stat.bestScore - bestRank.bestScore) <= 0.5 && stat.count > bestRank.count)) {
+      bestZone = zNum;
+      bestRank = stat;
+    }
+  });
+  return bestZone ? { zone: bestZone, reason: 'street' } : null;
+}
+
+function parseQuickAccessNote(rawText) {
+  let text = String(rawText || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+
+  let zone = '';
+  let tkd = '';
+  let entrance = '';
+  let place = '';
+
+  // 1. Explicit zone (e.g. "Зона 4", "4 зона")
+  const zoneRe = /(?:^|\s)(?:зона|зону)\s*(\d{1,2})\b|(?:^|\s)(\d{1,2})\s*зона\b/i;
+  const zm = text.match(zoneRe);
+  if (zm) {
+    const zVal = zm[1] || zm[2];
+    if (VALID_ACCESS_ZONES_SET.has(zVal)) {
+      zone = zVal;
+      text = text.replace(zoneRe, ' ').replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  // 2. Explicit TKD (e.g. "1_1055", "ТКД 1_1055_2", "1-1055")
+  const tkdRe = /(?:^|\s)(?:ткд|tkd)?\s*(\d{1,2})\s*[_-]\s*(\d{2,5}(?:[_-]\d{1,2})?)\b/i;
+  const tm = text.match(tkdRe);
+  if (tm && VALID_ACCESS_ZONES_SET.has(tm[1])) {
+    tkd = `${tm[1]}_${tm[2].replace(/-/g, '_')}`;
+    if (!zone) zone = tm[1];
+    text = text.replace(tkdRe, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  // 3. TKD entrance + place (only when TKD was found, or explicit technical placement is mentioned)
+  const placeRe = /(передліфтова|предлифтовая|техповерх|техэтаж|тех\s*этаж|горище|чердак|підвал|подвал|щитова|щитовая|сходова(?:\s+клітка)?|лестничная|надбудова|дах|крыша|цоколь)/i;
+  const pm = text.match(placeRe);
+  if (tkd || pm) {
+    if (pm && pm[1]) {
+      const p = pm[1].trim();
+      place = p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+      text = text.replace(placeRe, ' ').replace(/\s+/g, ' ').trim();
+    }
+    const entrRe = /(?:^|\s)(?:подъезд|під['’ʼ]?їзд|пд\.?)\s*(\d{1,2})\b|(?:^|\s)(\d{1,2})\s*(?:подъезд|під['’ʼ]?їзд|пд\.?)(?=\s|$|,)/i;
+    const em = text.match(entrRe);
+    if (em) {
+      entrance = em[1] || em[2] || '';
+      text = text.replace(entrRe, ' ').replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  // Clean dangling separators after stripping TKD/zone
+  text = text.replace(/^[\s,;—–:-]+|[\s,;—–:-]+$/g, '').replace(/\s+/g, ' ').trim();
+
+  // 4. Split remaining text into Address and Access
+  let address = '';
+  let access = '';
+
+  const phoneRe = /(?:\+?38\s*)?(?:\(?0\d{2}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}|\b0\d{9}\b|\b\d{9,12}\b)/;
+  const accessKwRe = /(?:^|\s)(?:ключ\w*|код|домофон\w*|осбб|голова|диспетчер|вахтер|охорон\w*|консьєрж\w*|консьерж\w*|кв\.?\s*\d+|\d+\s*кв\.?)(?=\s|$|,)/i;
+
+  const phoneMatch = text.match(phoneRe);
+  const kwMatch = text.match(accessKwRe);
+
+  let splitIdx = -1;
+  if (phoneMatch && typeof phoneMatch.index === 'number') splitIdx = phoneMatch.index;
+  if (kwMatch && typeof kwMatch.index === 'number') {
+    const kwStart = kwMatch.index + (/^\s/.test(kwMatch[0]) ? 1 : 0);
+    if (splitIdx < 0 || kwStart < splitIdx) splitIdx = kwStart;
+  }
+
+  if (splitIdx > 0) {
+    address = text.slice(0, splitIdx).replace(/[\s,;—–:-]+$/g, '').trim();
+    access = text.slice(splitIdx).replace(/^[\s,;—–:-]+/g, '').trim();
+  } else if (splitIdx === 0) {
+    access = text;
+  } else {
+    // Fallback: split right after the house number (preceded by at least one word with letters)
+    const houseSplitRe = /^((?:[^\d]*[a-zа-яёіїєґ][^\d]*?|\d+\s+[a-zа-яёіїєґ][^\d]*?)\s*,?\s*\d+[а-яіїєґa-z]?(?:\/\d+[а-яіїєґa-z]?)?)(?:[\s,;—–:-]+(.*))?$/i;
+    const hm = text.match(houseSplitRe);
+    if (hm) {
+      address = hm[1].trim();
+      access = (hm[2] || '').trim();
+    } else {
+      address = text;
+    }
+  }
+
+  if (address) {
+    address = formatAddress(address);
+  }
+
+  if (!zone && (address || tkd)) {
+    const guessed = guessZoneForAddress(address, tkd);
+    if (guessed) zone = guessed.zone;
+  }
+
+  return {
+    zone,
+    address,
+    access,
+    tkdEntry: (tkd || entrance || place) ? { entrance, tkd, place } : null,
+  };
+}
+
+function parseVoiceTkdDetails(rawTranscript, defaultZoneNum) {
+  let text = String(rawTranscript || '').trim();
+  if (!text) return null;
+  if (window.VoiceNumberParser && typeof window.VoiceNumberParser.replaceNumberWords === 'function') {
+    text = window.VoiceNumberParser.replaceNumberWords(text);
+  }
+  const zoneMatch = text.match(/(?:зона|зону)\s*(\d{1,2})/i);
+  const resolvedZone = (zoneMatch && VALID_ACCESS_ZONES_SET.has(zoneMatch[1]))
+    ? zoneMatch[1]
+    : String(defaultZoneNum || '').trim();
+
+  const entrMatch = text.match(/(?:подъезд|під['’ʼ]?їзд|пд\.?)\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:подъезд|під['’ʼ]?їзд)/i);
+  const entrance = entrMatch ? (entrMatch[1] || entrMatch[2] || '') : '';
+
+  const tkdMatch = text.match(/(?:ткд|tkd)\s*(\d+(?:[\s_-]+\d+(?:[\s_-]+\d+)?)?)/i);
+  let tkd = '';
+  if (tkdMatch && tkdMatch[1]) {
+    const compact = tkdMatch[1].trim().replace(/[\s-]+/g, '_').replace(/_{2,}/g, '_');
+    if (compact.includes('_')) {
+      tkd = compact;
+    } else if (resolvedZone) {
+      tkd = `${resolvedZone}_${compact}`;
+    } else {
+      tkd = compact;
+    }
+  }
+
+  const placePatterns = [
+    /(передліфтова|предлифтовая|техповерх|техэтаж|тех\s*этаж|горище|чердак|підвал|подвал|щитова|щитовая|сходова(?:\s+клітка)?|лестничная|надбудова|дах|крыша|цоколь|\d{1,2}\s*(?:поверх|этаж))/i,
+  ];
+  let place = '';
+  for (const re of placePatterns) {
+    const m = text.match(re);
+    if (m && m[1]) {
+      const p = m[1].trim();
+      place = p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+      break;
+    }
+  }
+
+  if (!entrance && !tkd && !place && !zoneMatch) return null;
+  return {
+    zone: zoneMatch && VALID_ACCESS_ZONES_SET.has(zoneMatch[1]) ? zoneMatch[1] : '',
+    entrance,
+    tkd,
+    place,
+  };
+}
+
+function updateZoneVoiceStatusBar(barEl, { active, interim }) {
+  if (!barEl) return;
+  if (!active) {
+    barEl.style.display = 'none';
+    barEl.innerHTML = '';
+    return;
+  }
+  const text = interim ? `«${escapeHtml(interim)}»` : 'Слушаю... Скажи адрес, доступ или ТКД';
+  barEl.innerHTML = `<span class="zone-voice-live-bar__dot"></span><span class="zone-voice-live-bar__text">${text}</span>`;
+  barEl.style.display = 'flex';
+}
+
+function applyVoiceTkdAndCleanup({ parsed, rawTranscript, codeInputEl, tkdContainerEl, zoneNum, updateZoneFn }) {
+  const details = parseVoiceTkdDetails(rawTranscript, zoneNum);
+  let activeZone = String(zoneNum || '').trim();
+
+  const voiceZone = (parsed && parsed.zone && VALID_ACCESS_ZONES_SET.has(String(parsed.zone)))
+    ? String(parsed.zone)
+    : (details && details.zone ? details.zone : '');
+  if (voiceZone && typeof updateZoneFn === 'function') {
+    updateZoneFn(voiceZone);
+    activeZone = voiceZone;
+  }
+
+  if (codeInputEl && codeInputEl.value) {
+    const cleanedCode = codeInputEl.value
+      .replace(/\s*(?:подъезд|під['’ʼ]?їзд|пд\.?|ткд|tkd)\b.*$/i, '')
+      .replace(/[,;.\s]+$/, '')
+      .trim();
+    if (cleanedCode !== codeInputEl.value) {
+      codeInputEl.value = cleanedCode;
+    }
+  }
+
+  if (details && (details.entrance || details.tkd || details.place) && tkdContainerEl) {
+    let finalTkd = details.tkd;
+    if (finalTkd && !finalTkd.includes('_') && activeZone) {
+      finalTkd = `${activeZone}_${finalTkd}`;
+    }
+    const existingRows = tkdContainerEl.querySelectorAll('.tkd-form-row');
+    const isFirst = existingRows.length === 0;
+    tkdContainerEl.appendChild(createTkdFormRowEl({
+      entrance: details.entrance,
+      tkd: finalTkd,
+      place: details.place,
+    }, isFirst, activeZone));
+  }
+}
+
+if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     const baseVoiceOptions = {
       lang: 'uk-UA',
       fallbackLang: 'ru-RU',
-      aiParse: aiVoiceParser,
-      aiMode: 'prefer',
-      aiConfidenceThreshold: 55,
+      aiParse: null,
+      aiMode: 'fallback',
       showToast,
     };
+
+    const modalAddVoiceStatusEl = document.getElementById('modal-add-voice-status');
+    const zoneEditVoiceStatusEl = document.getElementById('zone-edit-voice-status');
 
     if (voiceInputBtnModal) {
       window.VoiceInput.attach(voiceInputBtnModal, {
@@ -4831,6 +6261,19 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
           return display === '' || display === 'block' || display === 'flex';
         },
         getZoneNum: () => document.getElementById('modal-add-zone')?.value || '',
+        onStateChange: (st) => updateZoneVoiceStatusBar(modalAddVoiceStatusEl, st),
+        onApplied: (parsed, rawTranscript) => {
+          applyVoiceTkdAndCleanup({
+            parsed,
+            rawTranscript,
+            codeInputEl: modalAddCode,
+            tkdContainerEl: document.getElementById('modal-add-tkd-container'),
+            zoneNum: document.getElementById('modal-add-zone')?.value || '1',
+            updateZoneFn: (z) => {
+              if (typeof setModalAddZoneValue === 'function') setModalAddZoneValue(z);
+            },
+          });
+        },
       });
     }
 
@@ -4847,6 +6290,17 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         return display === '' || display === 'block' || display === 'flex';
       },
       getZoneNum: () => currentZoneNum ? String(currentZoneNum) : '',
+      onStateChange: (st) => updateZoneVoiceStatusBar(zoneEditVoiceStatusEl, st),
+      onApplied: (parsed, rawTranscript) => {
+        applyVoiceTkdAndCleanup({
+          parsed,
+          rawTranscript,
+          codeInputEl: editFormCode,
+          tkdContainerEl: document.getElementById('tkd-entries-container'),
+          zoneNum: currentZoneNum ? String(currentZoneNum) : '',
+          updateZoneFn: null,
+        });
+      },
     };
 
     if (voiceInputBtnEdit) {
@@ -4869,18 +6323,172 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
   if (btnModalAddTkdRow && modalAddTkdContainer) {
     btnModalAddTkdRow.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (!canAppendNewTkdRow(modalAddTkdContainer)) return;
       const isFirst = modalAddTkdContainer.querySelectorAll('.tkd-form-row').length === 0;
-      modalAddTkdContainer.appendChild(createTkdFormRowEl({}, isFirst));
+      const selectedZone = modalAddZone ? String(modalAddZone.value || '').trim() : '';
+      modalAddTkdContainer.appendChild(createTkdFormRowEl({}, isFirst, selectedZone));
+    });
+  }
+
+  const modalAddZonePicker = document.getElementById('modal-add-zone-picker');
+  const modalAddZoneTrigger = document.getElementById('modal-add-zone-trigger');
+  const modalAddZoneLabel = document.getElementById('modal-add-zone-label');
+  const modalAddZoneMenu = document.getElementById('modal-add-zone-menu');
+
+  const closeModalZoneMenu = () => {
+    if (modalAddZonePicker) modalAddZonePicker.classList.remove('is-open');
+    if (modalAddZoneMenu) modalAddZoneMenu.style.display = 'none';
+    if (modalAddZoneTrigger) modalAddZoneTrigger.setAttribute('aria-expanded', 'false');
+  };
+
+  let modalZoneManuallySelected = false;
+
+  const setModalAddZoneValue = (val, { manual = false } = {}) => {
+    const clean = String(val || '1');
+    if (manual) modalZoneManuallySelected = true;
+    if (modalAddZone) modalAddZone.value = clean;
+    if (modalAddZoneLabel) modalAddZoneLabel.textContent = `Зона ${clean}`;
+    if (modalAddZoneMenu) {
+      modalAddZoneMenu.querySelectorAll('.zone-custom-select__opt').forEach((opt) => {
+        opt.classList.toggle('is-selected', opt.dataset.value === clean);
+      });
+    }
+  };
+
+  const modalQuickPasteInput = document.getElementById('modal-add-quick-paste');
+  const btnModalQuickParse = document.getElementById('btn-modal-quick-parse');
+
+  const flashModalInput = (el) => {
+    if (!el) return;
+    el.classList.remove('input-filled-flash');
+    void el.offsetWidth;
+    el.classList.add('input-filled-flash');
+    setTimeout(() => el.classList.remove('input-filled-flash'), 900);
+  };
+
+  const runQuickPasteParse = () => {
+    if (!modalQuickPasteInput) return;
+    const raw = modalQuickPasteInput.value.trim();
+    if (!raw) return;
+
+    const parsed = parseQuickAccessNote(raw);
+    if (!parsed) return;
+
+    if (parsed.zone && VALID_ACCESS_ZONES_SET.has(parsed.zone)) {
+      setModalAddZoneValue(parsed.zone);
+      flashModalInput(modalAddZoneTrigger);
+    }
+    if (parsed.address && modalAddAddress) {
+      modalAddAddress.value = parsed.address;
+      flashModalInput(modalAddAddress);
+    }
+    if (parsed.access && modalAddCode) {
+      modalAddCode.value = parsed.access;
+      flashModalInput(modalAddCode);
+    }
+    if (parsed.tkdEntry && modalAddTkdContainer) {
+      const { entrance, tkd, place } = parsed.tkdEntry;
+      if (tkd || entrance || place) {
+        const zoneForTkd = parsed.zone || (modalAddZone ? modalAddZone.value : '');
+        const finalTkd = tkd || (zoneForTkd ? `${zoneForTkd}_` : '');
+        const existingRows = modalAddTkdContainer.querySelectorAll('.tkd-form-row');
+        const hasSame = Array.from(existingRows).some((row) => {
+          const tVal = (row.querySelector('.tkd-form-tkd')?.value || '').trim();
+          return finalTkd && tVal === finalTkd;
+        });
+        if (!hasSame) {
+          modalAddTkdContainer.appendChild(createTkdFormRow({ entrance, tkd: finalTkd, place }));
+        }
+      }
+    }
+
+    modalQuickPasteInput.value = '';
+    const filledParts = [];
+    if (parsed.zone) filledParts.push(`Зона ${parsed.zone}`);
+    if (parsed.address) filledParts.push('адрес');
+    if (parsed.access) filledParts.push('доступ');
+    if (parsed.tkdEntry) filledParts.push('ТКД');
+    if (filledParts.length) {
+      showToast(`Разобрано: ${filledParts.join(', ')}`, 'success');
+    }
+  };
+
+  if (btnModalQuickParse) {
+    btnModalQuickParse.addEventListener('click', runQuickPasteParse);
+  }
+  if (modalQuickPasteInput) {
+    modalQuickPasteInput.addEventListener('paste', () => {
+      setTimeout(runQuickPasteParse, 0);
+    });
+    modalQuickPasteInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runQuickPasteParse();
+      }
+    });
+  }
+
+  if (modalAddAddress) {
+    modalAddAddress.addEventListener('blur', () => {
+      if (modalZoneManuallySelected) return;
+      const guessed = guessZoneForAddress(modalAddAddress.value);
+      if (guessed && modalAddZone && modalAddZone.value !== guessed.zone) {
+        setModalAddZoneValue(guessed.zone);
+        flashModalInput(modalAddZoneTrigger);
+        showToast(`Зона ${guessed.zone} определена по улице`, 'info');
+      }
+    });
+  }
+
+  function openAddAddressModal({ address = '', zone = '', zoneAutoGuessed = false, focusCode = false } = {}) {
+    modalZoneManuallySelected = Boolean(zone && !zoneAutoGuessed);
+    const targetZone = (zone && VALID_ACCESS_ZONES_SET.has(String(zone))) ? String(zone) : '1';
+    setModalAddZoneValue(targetZone);
+    closeModalZoneMenu();
+    if (modalQuickPasteInput) modalQuickPasteInput.value = '';
+    if (modalAddAddress) modalAddAddress.value = address;
+    if (modalAddCode) modalAddCode.value = '';
+    if (modalAddTkdContainer) modalAddTkdContainer.innerHTML = '';
+    addAddressModal.style.display = 'flex';
+    if (zoneAutoGuessed && zone) {
+      showToast(`Зона ${zone} определена по улице`, 'info');
+    }
+    if (focusCode && modalAddCode) {
+      setTimeout(() => modalAddCode.focus(), 60);
+    }
+  }
+
+  if (modalAddZoneTrigger && modalAddZoneMenu && modalAddZonePicker) {
+    modalAddZoneTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !modalAddZonePicker.classList.contains('is-open');
+      if (willOpen) {
+        modalAddZonePicker.classList.add('is-open');
+        modalAddZoneMenu.style.display = 'grid';
+        modalAddZoneTrigger.setAttribute('aria-expanded', 'true');
+      } else {
+        closeModalZoneMenu();
+      }
+    });
+
+    modalAddZoneMenu.querySelectorAll('.zone-custom-select__opt').forEach((opt) => {
+      opt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setModalAddZoneValue(opt.dataset.value, { manual: true });
+        closeModalZoneMenu();
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (modalAddZonePicker.classList.contains('is-open') && !modalAddZonePicker.contains(e.target)) {
+        closeModalZoneMenu();
+      }
     });
   }
 
   if (btnAddAddressAllZones) {
     btnAddAddressAllZones.addEventListener('click', () => {
-      if (modalAddZone) modalAddZone.value = '1';
-      if (modalAddAddress) modalAddAddress.value = '';
-      if (modalAddCode) modalAddCode.value = '';
-      if (modalAddTkdContainer) modalAddTkdContainer.innerHTML = '';
-      addAddressModal.style.display = 'flex';
+      openAddAddressModal();
     });
   }
 
@@ -4934,7 +6542,18 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       }
 
       if (!address) {
+        if (modalAddAddress) modalAddAddress.classList.add('input-error');
         showToast('Введи адрес', 'info');
+        return;
+      }
+
+      const dupModalAddr = findDuplicateAddress(zoneNum, address, -1);
+      if (dupModalAddr) {
+        if (modalAddAddress) modalAddAddress.classList.add('input-error');
+        const msg = dupModalAddr.sameZone
+          ? `Такой адрес уже есть в Зоне ${dupModalAddr.zoneNum}: «${dupModalAddr.address}»`
+          : `Похожий адрес уже есть в Зоне ${dupModalAddr.zoneNum}: «${dupModalAddr.address}»`;
+        showToast(msg, 'info');
         return;
       }
 
@@ -4949,7 +6568,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         if (tkdEntries.length > 0) {
           const dupErrors = validateTkdEntries(tkdEntries, zoneNum, -1);
           if (dupErrors.length > 0) {
-            showCustomAlert(dupErrors.join('\n'));
+            showCustomAlert(dupErrors.map((e) => (typeof e === 'string' ? e : e.message)).join('\n'));
             return;
           }
         }

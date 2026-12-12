@@ -14,7 +14,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Учет ключей — Киевстар</title>
-  <link rel="stylesheet" href="styles.css?v=202612110530" />
+  <link rel="stylesheet" href="styles.css?v=202612111335" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -151,9 +151,15 @@
                   <button type="button" class="filter-chip" data-filter="taken">Занятые <span class="filter-chip__count" data-count="taken"></span></button>
                   <button type="button" class="filter-chip filter-chip--comment" data-filter="commented" title="С комментарием" aria-label="С комментарием"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="filter-chip__count" data-count="commented"></span></button>
                 </div>
-                <button type="button" class="filter-chip filter-chip--expand" id="btn-expand-bundle-list" title="Открыть полный список" aria-label="Открыть полный список">
-                  <svg class="icon-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                </button>
+                <div class="bundle-filter-actions">
+                  <button type="button" class="filter-chip filter-chip--view-toggle" id="btn-toggle-bundle-view" title="Переключить вид: Ключница / Список" aria-label="Переключить вид: Ключница / Список">
+                    <svg class="icon-view-cabinet" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                    <svg class="icon-view-list" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+                  </button>
+                  <button type="button" class="filter-chip filter-chip--expand" id="btn-expand-bundle-list" title="Открыть полный список" aria-label="Открыть полный список">
+                    <svg class="icon-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                  </button>
+                </div>
               </div>
               <div id="voice-assistant-panel" class="voice-assistant-panel" style="display: none;"></div>
               <div id="bundle-list" class="bundle-list" role="listbox" aria-multiselectable="true"></div>
@@ -164,7 +170,16 @@
 
         <!-- Выбранные связки -->
         <div class="selected-bundles" id="selected-bundles">
-          <div class="selected-bundles__title">Выбранные связки:</div>
+          <div class="selected-bundles__head">
+            <div class="selected-bundles__title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+              <span>Выбрано: <strong id="selected-bundles-count">0</strong></span>
+            </div>
+            <div class="selected-bundles__actions">
+              <button type="button" class="selected-bundles__clear-btn" id="btn-clear-selected-bundles">Сбросить</button>
+              <button type="button" class="btn btn-take selected-bundles__take-btn" id="btn-take-selected-bundles">Взять</button>
+            </div>
+          </div>
           <div class="selected-bundles__list"></div>
         </div>
       </section>
@@ -216,6 +231,7 @@
               <button type="button" class="filter-chip" data-filter="taken">Занятые <span class="filter-chip__count" data-count="taken"></span></button>
               <button type="button" class="filter-chip filter-chip--comment" data-filter="commented" title="С комментарием" aria-label="С комментарием"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="filter-chip__count" data-count="commented"></span></button>
             </div>
+            <div class="bundle-modal-zone-jump" id="bundle-modal-zone-jump" style="display: none;"></div>
             <div id="bundle-modal-list" class="bundle-list bundle-modal-list" role="listbox" aria-multiselectable="true"></div>
           </div>
           <div class="bundle-catalog-footer">
@@ -352,12 +368,12 @@
               <div class="field">
                 <label for="access-form-address">Адрес</label>
                 <div class="input-with-icon">
-                  <input type="text" id="access-form-address" class="zone-input" placeholder="Героїв Майдану, 8" />
+                  <input type="text" id="access-form-address" class="zone-input" placeholder="Улица и номер дома" autocomplete="off" />
                 </div>
               </div>
               <div class="field">
-                <label for="access-form-code">Доступ (телефон или код)</label>
-                <input type="text" id="access-form-code" class="zone-input" placeholder="0671234567 ОСББ или 2580" />
+                <label for="access-form-code">Доступ</label>
+                <input type="text" id="access-form-code" class="zone-input" placeholder="Телефон, код или где ключ" autocomplete="off" />
               </div>
               <div class="field zone-tkd-field" id="zone-tkd-field" style="display: none;">
                 <label class="zone-tkd-section-label">ТКД по подъездам</label>
@@ -366,6 +382,7 @@
                   <button type="button" class="btn btn-tkd-add-glass tkd-add-row-btn" id="btn-add-tkd-row">Добавить ТКД</button>
                 </div>
               </div>
+              <div id="zone-edit-voice-status" class="zone-voice-live-bar" style="display: none;"></div>
               <div class="zone-form-actions">
                 <button type="button" class="btn btn-ghost-action btn-back" id="btn-cancel-edit">Назад</button>
                 <button type="button" class="btn btn-take" id="btn-save-access">Сохранить</button>
@@ -373,6 +390,7 @@
                   <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
                 </button>
               </div>
+              <div id="zone-edit-audit" class="zone-edit-audit" style="display: none;"></div>
             </div>
           </div>
 
@@ -599,36 +617,66 @@
        </div>
         <div class="modal-body">
          <div class="zone-edit-form zone-edit-form--global">
+           <div class="quick-paste-box">
+             <div class="quick-paste-box__row">
+               <input type="text" id="modal-add-quick-paste" class="zone-input quick-paste-box__input" placeholder="Вставь строку из ТГ (адрес, телефон, ТКД...)" autocomplete="off" />
+               <button type="button" class="btn quick-paste-box__btn" id="btn-modal-quick-parse" title="Разобрать по полям">Разобрать</button>
+             </div>
+           </div>
            <div class="field">
-             <label for="modal-add-zone">Зона</label>
-             <select id="modal-add-zone" class="zone-input modal-add-zone-input">
-               <option value="1">Зона 1</option>
-               <option value="2">Зона 2</option>
-               <option value="3">Зона 3</option>
-               <option value="4">Зона 4</option>
-               <option value="5">Зона 5</option>
-               <option value="6">Зона 6</option>
-               <option value="7">Зона 7</option>
-               <option value="8">Зона 8</option>
-               <option value="9">Зона 9</option>
-               <option value="10">Зона 10</option>
-               <option value="11">Зона 11</option>
-               <option value="12">Зона 12</option>
-               <option value="15">Зона 15</option>
-               <option value="16">Зона 16</option>
-               <option value="17">Зона 17</option>
-               <option value="18">Зона 18</option>
-             </select>
+             <label for="modal-add-zone-trigger">Зона</label>
+             <div class="zone-custom-select" id="modal-add-zone-picker">
+               <button type="button" class="zone-input zone-custom-select__trigger" id="modal-add-zone-trigger" aria-haspopup="listbox" aria-expanded="false">
+                 <span class="zone-custom-select__value" id="modal-add-zone-label">Зона 1</span>
+                 <svg class="zone-custom-select__arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+               </button>
+               <div class="zone-custom-select__menu" id="modal-add-zone-menu" role="listbox" style="display: none;">
+                 <button type="button" class="zone-custom-select__opt is-selected" data-value="1">Зона 1</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="2">Зона 2</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="3">Зона 3</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="4">Зона 4</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="5">Зона 5</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="6">Зона 6</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="7">Зона 7</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="8">Зона 8</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="9">Зона 9</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="10">Зона 10</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="11">Зона 11</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="12">Зона 12</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="15">Зона 15</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="16">Зона 16</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="17">Зона 17</button>
+                 <button type="button" class="zone-custom-select__opt" data-value="18">Зона 18</button>
+               </div>
+               <select id="modal-add-zone" class="zone-input modal-add-zone-input" style="display: none;" tabindex="-1" aria-hidden="true">
+                 <option value="1">Зона 1</option>
+                 <option value="2">Зона 2</option>
+                 <option value="3">Зона 3</option>
+                 <option value="4">Зона 4</option>
+                 <option value="5">Зона 5</option>
+                 <option value="6">Зона 6</option>
+                 <option value="7">Зона 7</option>
+                 <option value="8">Зона 8</option>
+                 <option value="9">Зона 9</option>
+                 <option value="10">Зона 10</option>
+                 <option value="11">Зона 11</option>
+                 <option value="12">Зона 12</option>
+                 <option value="15">Зона 15</option>
+                 <option value="16">Зона 16</option>
+                 <option value="17">Зона 17</option>
+                 <option value="18">Зона 18</option>
+               </select>
+             </div>
            </div>
            <div class="field">
              <label for="modal-add-address">Адрес</label>
              <div class="input-with-icon">
-               <input type="text" id="modal-add-address" class="zone-input" placeholder="Героїв Майдану, 8" />
+               <input type="text" id="modal-add-address" class="zone-input" placeholder="Улица и номер дома" autocomplete="off" />
              </div>
            </div>
            <div class="field">
-             <label for="modal-add-code">Доступ (телефон или код)</label>
-             <input type="text" id="modal-add-code" class="zone-input" placeholder="0671234567 ОСББ или 2580" />
+             <label for="modal-add-code">Доступ</label>
+             <input type="text" id="modal-add-code" class="zone-input" placeholder="Телефон, код или где ключ" autocomplete="off" />
            </div>
            <div class="field zone-tkd-field">
              <label class="zone-tkd-section-label">ТКД по подъездам (необязательно)</label>
@@ -637,6 +685,7 @@
                <button type="button" class="btn btn-tkd-add-glass tkd-add-row-btn" id="btn-modal-add-tkd-row">Добавить ТКД</button>
              </div>
            </div>
+           <div id="modal-add-voice-status" class="zone-voice-live-bar" style="display: none;"></div>
            <div class="zone-form-actions zone-form-actions--global">
              <button type="button" class="btn btn-ghost-action btn-back" id="modal-add-cancel">Отмена</button>
              <button type="button" class="btn btn-take" id="modal-add-confirm">Сохранить</button>
@@ -651,15 +700,18 @@
 
    <!-- Modal for deleting address confirmation -->
    <div class="modal-overlay" id="delete-address-modal" style="display: none;">
-     <div class="modal modal--small">
+     <div class="modal modal--small delete-address-modal-card">
        <div class="modal-header">
-         <h3>Удалить адрес</h3>
-         <button type="button" class="modal-close" id="close-delete-address-modal">&times;</button>
+         <div class="zone-modal-title">
+           <span class="delete-modal-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
+           <h3>Удалить адрес</h3>
+         </div>
+         <button type="button" class="modal-close" id="close-delete-address-modal" aria-label="Закрыть">&times;</button>
        </div>
        <div class="modal-body">
-         <p>Ты уверен, что хочешь удалить этот адрес?</p>
-         <div class="modal-actions">
-           <button type="button" class="btn" id="delete-address-cancel">Отмена</button>
+         <p class="delete-address-modal-text">Ты уверен, что хочешь удалить этот адрес?</p>
+         <div class="modal-actions delete-address-modal-actions">
+           <button type="button" class="btn btn-ghost-action" id="delete-address-cancel">Отмена</button>
            <button type="button" class="btn btn-danger" id="delete-address-confirm">Удалить</button>
          </div>
        </div>
@@ -671,7 +723,7 @@
   <script src="js/voice/number-parser.js"></script>
   <script src="js/voice/access-markers.js"></script>
   <script src="js/voice/smart-parser.js"></script>
-  <script src="js/voice/voice-input.js"></script>
+  <script src="js/voice/voice-input.js?v=202612110800"></script>
   <script src="js/zone-access/search.js"></script>
   <!-- Custom Alert Modal -->
     <div class="modal-overlay" id="custom-alert-modal" style="display: none; z-index: 9999;">
@@ -770,6 +822,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=202612110530"></script>
+  <script src="app.js?v=202612111330"></script>
   </body>
 </html>

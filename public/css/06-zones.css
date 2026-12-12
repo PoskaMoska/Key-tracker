@@ -1367,8 +1367,11 @@ a.tkd-bundle-pill--taken:hover {
   background: rgba(14, 165, 233, 0.14);
   border: 1px solid rgba(56, 189, 248, 0.3);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   white-space: nowrap;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .access-search-item__map {
@@ -1399,6 +1402,19 @@ a.tkd-bundle-pill--taken:hover {
   gap: 6px;
 }
 
+.access-search-item__meta .address-card__access-item {
+  font-size: 0.77rem;
+  padding: 0.22rem 0.6rem;
+  min-height: 26px;
+  max-width: 100%;
+}
+
+.access-search-item__meta .tkd-bundle-pill {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.58rem;
+  min-height: 26px;
+}
+
 .access-search-item__code {
   display: inline-flex;
   align-items: center;
@@ -1418,12 +1434,128 @@ a.tkd-bundle-pill--taken:hover {
 .access-search-item__tkd {
   font-size: 0.73rem;
   font-weight: 500;
-  color: #94a3b8;
+  color: #cbd5e1;
   background: rgba(148, 163, 184, 0.1);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 6px;
-  padding: 2px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 999px;
+  padding: 0.2rem 0.58rem;
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap;
+}
+
+.zone-edit-audit {
+  margin-top: 0.15rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: rgba(148, 163, 184, 0.72);
+  line-height: 1.3;
+}
+
+/* --- Empty search state with 1-tap Add button --- */
+.search-no-results-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 1rem 0.75rem;
+  text-align: center;
+}
+
+.search-no-results-box .search-no-results {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.88rem;
+}
+
+.search-quick-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(14, 165, 233, 0.14);
+  color: #bae6fd;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.search-quick-add-btn:hover {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: rgba(56, 189, 248, 0.68);
+  color: #f0f9ff;
+}
+
+.search-quick-add-btn:active {
+  transform: scale(0.98);
+}
+
+.search-quick-add-btn__zone {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #7dd3fc;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+/* --- Quick 1-line Telegram paste bar in Add Address modal --- */
+.quick-paste-box {
+  padding: 0.45rem;
+  border-radius: 12px;
+  border: 1px dashed rgba(56, 189, 248, 0.34);
+  background: rgba(14, 165, 233, 0.06);
+}
+
+.quick-paste-box__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#add-address-modal .quick-paste-box__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0.35rem 0.7rem !important;
+  font-size: 0.82rem !important;
+  border-radius: 9px !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+}
+
+.quick-paste-box__btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 0.78rem !important;
+  border-radius: 9px !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  background: rgba(14, 165, 233, 0.16) !important;
+  color: #bae6fd !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.quick-paste-box__btn:hover {
+  background: rgba(14, 165, 233, 0.28) !important;
+  border-color: rgba(56, 189, 248, 0.65) !important;
+}
+
+.zone-input.input-filled-flash {
+  border-color: rgba(52, 211, 153, 0.75) !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2) !important;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 @media (max-width: 640px) {
@@ -1445,6 +1577,25 @@ a.tkd-bundle-pill--taken:hover {
     gap: 6px;
   }
 
+  .access-search-item__top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .access-search-item__left {
+    flex: 1 1 170px;
+  }
+
+  .access-search-item__right {
+    margin-left: auto;
+    max-width: 100%;
+  }
+
+  .access-search-item__zone {
+    max-width: calc(100% - 36px);
+    font-size: 0.7rem;
+  }
+
   .access-admin-log-toggle {
     padding: 0 10px !important;
     font-size: 0.82rem !important;
@@ -1457,7 +1608,7 @@ a.tkd-bundle-pill--taken:hover {
   .access-admin-log__row {
     grid-template-columns: 1fr;
     padding: 0.6rem 0.7rem;
-    gap: 5px;
+    gap: 6px;
   }
 
   .access-admin-log__row--head {
@@ -1466,6 +1617,16 @@ a.tkd-bundle-pill--taken:hover {
 
   .access-admin-log__col {
     padding: 0 !important;
+  }
+
+  .access-admin-log__col--user {
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    text-align: left !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
+    padding-top: 6px !important;
+    gap: 8px;
   }
 
   .access-admin-log__mobile-label {
@@ -1568,9 +1729,13 @@ a.tkd-bundle-pill--taken:hover {
   border: 1px solid rgba(148, 163, 184, 0.16) !important;
   border-radius: 11px !important;
   padding: 0 !important;
-  margin: 0 !important;
+  margin: 0 0 0.58rem 0 !important;
   overflow: hidden;
   transition: border-color 0.16s, background 0.16s;
+}
+
+#zone-access-modal .address-card:last-child {
+  margin-bottom: 0 !important;
 }
 
 #zone-access-modal .address-card:hover {
@@ -1895,11 +2060,25 @@ a.tkd-bundle-pill--taken:hover {
 
 /* --- Stage 3: Add & Edit Address Forms Glass Redesign --- */
 #zone-access-modal .zone-modal.zone-modal--compact {
-  max-width: 400px !important;
-  width: min(400px, calc(100vw - 1rem)) !important;
+  max-width: 420px !important;
+  width: min(420px, calc(100vw - 1rem)) !important;
   height: auto !important;
   min-height: 0 !important;
 }
+
+#zone-access-modal .zone-modal.zone-modal--compact .tkd-form-row {
+  grid-template-columns: 74px minmax(0, 1fr) 34px !important;
+  gap: 6px 8px !important;
+}
+
+#zone-access-modal .zone-modal.zone-modal--compact .tkd-form-row:not(:first-child) .tkd-form-label {
+  display: block !important;
+}
+
+#zone-access-modal .zone-modal.zone-modal--compact .tkd-form-cell:nth-child(1) { grid-column: 1; grid-row: 1; }
+#zone-access-modal .zone-modal.zone-modal--compact .tkd-form-cell:nth-child(2) { grid-column: 2; grid-row: 1; }
+#zone-access-modal .zone-modal.zone-modal--compact .btn-tkd-row-remove { grid-column: 3; grid-row: 1; align-self: end !important; }
+#zone-access-modal .zone-modal.zone-modal--compact .tkd-form-cell:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
 
 #add-address-modal .modal-add-zone {
   max-width: 420px !important;
@@ -2023,6 +2202,105 @@ a.tkd-bundle-pill--taken:hover {
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16) !important;
 }
 
+.zone-edit-form .zone-input::placeholder {
+  color: rgba(148, 163, 184, 0.42) !important;
+}
+
+.zone-edit-form .zone-input.input-error {
+  border-color: rgba(248, 113, 113, 0.85) !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18) !important;
+}
+
+.zone-edit-form .zone-input:-webkit-autofill,
+.zone-edit-form .zone-input:-webkit-autofill:hover,
+.zone-edit-form .zone-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #0f172a inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.zone-custom-select {
+  position: relative;
+  width: 100%;
+}
+
+.zone-custom-select__trigger {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  cursor: pointer;
+  text-align: left;
+  user-select: none;
+}
+
+.zone-custom-select__trigger:hover {
+  border-color: rgba(56, 189, 248, 0.42) !important;
+}
+
+.zone-custom-select.is-open .zone-custom-select__trigger {
+  border-color: rgba(56, 189, 248, 0.65) !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16) !important;
+}
+
+.zone-custom-select__arrow {
+  color: #94a3b8;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.zone-custom-select.is-open .zone-custom-select__arrow {
+  transform: rotate(180deg);
+  color: #7dd3fc;
+}
+
+.zone-custom-select__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 7px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(11, 18, 32, 0.96);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 16px 36px rgba(2, 6, 23, 0.65);
+}
+
+.zone-custom-select__opt {
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(30, 41, 59, 0.52);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.zone-custom-select__opt:hover {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f0f9ff;
+}
+
+.zone-custom-select__opt.is-selected {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #7dd3fc;
+}
+
 .zone-edit-form select.zone-input option {
   background: #0f172a;
   color: #f8fafc;
@@ -2033,6 +2311,14 @@ a.tkd-bundle-pill--taken:hover {
   flex-direction: column;
   gap: 0.45rem;
   width: 100%;
+}
+
+.zone-edit-form .tkd-entries-container:empty {
+  display: none !important;
+}
+
+.zone-edit-form .tkd-entries-container:empty + .tkd-actions-row {
+  margin-top: 0 !important;
 }
 
 .zone-edit-form .tkd-form-row {
@@ -2214,11 +2500,43 @@ a.tkd-bundle-pill--taken:hover {
 
 #zone-access-modal .zone-edit-form .zone-form-actions .voice-input-btn--standalone.listening,
 #zone-access-modal .zone-edit-form .zone-form-actions .voice-input-btn--standalone.recording,
+#zone-access-modal .zone-edit-form .zone-form-actions .voice-input-btn--standalone.voice-input-btn--recording,
 #add-address-modal .zone-edit-form .zone-form-actions .voice-input-btn--standalone.listening,
-#add-address-modal .zone-edit-form .zone-form-actions .voice-input-btn--standalone.recording {
-  background: rgba(239, 68, 68, 0.2) !important;
-  border-color: rgba(248, 113, 113, 0.7) !important;
+#add-address-modal .zone-edit-form .zone-form-actions .voice-input-btn--standalone.recording,
+#add-address-modal .zone-edit-form .zone-form-actions .voice-input-btn--standalone.voice-input-btn--recording {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.78) !important;
   color: #fecaca !important;
+  animation: voiceMicPulse 1.3s ease-in-out infinite;
+}
+
+.zone-voice-live-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(127, 29, 29, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.zone-voice-live-bar__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+  flex-shrink: 0;
+}
+
+.zone-voice-live-bar__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* --- Visual House Elevation Schematic for TKD Entrances --- */
@@ -2230,9 +2548,10 @@ a.tkd-bundle-pill--taken:hover {
 }
 
 .house-schema {
-  display: inline-flex;
+  display: flex;
   align-items: stretch;
-  min-width: 100%;
+  width: max-content;
+  margin: 0 auto;
   gap: 0;
 }
 
@@ -2240,17 +2559,20 @@ a.tkd-bundle-pill--taken:hover {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   position: relative;
 }
 
 .house-col--active {
+  width: 126px;
   min-width: 112px;
+  max-width: 144px;
 }
 
 .house-col--empty {
-  min-width: 44px;
-  max-width: 68px;
+  width: 62px;
+  min-width: 48px;
+  max-width: 72px;
 }
 
 .house-col__roof {
@@ -2281,6 +2603,241 @@ a.tkd-bundle-pill--taken:hover {
 .house-tkd-box svg {
   color: #38bdf8;
   flex-shrink: 0;
+}
+
+.house-tkd-box--add {
+  background: rgba(14, 165, 233, 0.1);
+  border: 1px dashed rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.12s;
+}
+
+.house-tkd-box--add:hover {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.85);
+  color: #e0f2fe;
+  transform: translateY(-1px);
+}
+
+.house-schema--placeholder .house-col--placeholder-center .house-col__eave {
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.35), rgba(71, 85, 105, 0.45));
+  border-top-color: rgba(203, 213, 225, 0.28);
+}
+
+.house-schema--placeholder .house-col--placeholder-center .house-col__facade {
+  background: rgba(30, 41, 59, 0.48);
+  border-bottom-color: rgba(148, 163, 184, 0.28);
+}
+
+.house-schema--placeholder .house-col--placeholder-center .house-win {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.house-schema--placeholder .house-col--placeholder-center .house-col__door {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.house-schema--placeholder .house-col--placeholder-center .house-col__door-num {
+  color: #94a3b8;
+}
+
+/* --- Delete Address Modal Glass Redesign --- */
+#delete-address-modal .delete-address-modal-card {
+  max-width: 400px !important;
+  width: min(400px, calc(100vw - 1rem)) !important;
+  background: var(--surface) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.55) !important;
+  overflow: hidden;
+}
+
+#delete-address-modal .modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1.05rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+#delete-address-modal .modal-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.delete-modal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.32);
+  color: #fca5a5;
+  flex-shrink: 0;
+}
+
+#delete-address-modal .modal-body {
+  padding: 1rem 1.05rem !important;
+}
+
+.delete-address-modal-text {
+  margin: 0 0 1rem !important;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.delete-address-modal-actions {
+  display: flex !important;
+  align-items: center;
+  gap: 6px !important;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.58);
+  margin: 0 !important;
+}
+
+.delete-address-modal-actions .btn {
+  flex: 1 1 0%;
+  height: 36px;
+  margin: 0 !important;
+  border-radius: 9px !important;
+  justify-content: center;
+  box-shadow: none !important;
+}
+
+.delete-address-modal-actions .btn-danger {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border: 1px solid rgba(248, 113, 113, 0.42) !important;
+  color: #fca5a5 !important;
+}
+
+.delete-address-modal-actions .btn-danger:hover {
+  background: rgba(239, 68, 68, 0.28) !important;
+  border-color: rgba(248, 113, 113, 0.68) !important;
+  color: #fee2e2 !important;
+}
+
+/* --- Multi-phone Picker Modal --- */
+#phone-picker-modal .phone-picker-card {
+  max-width: 380px !important;
+  width: min(380px, calc(100vw - 1rem)) !important;
+  background: var(--surface) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.55) !important;
+  overflow: hidden;
+}
+
+#phone-picker-modal .modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+#phone-picker-modal .modal-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.phone-picker-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+  flex-shrink: 0;
+}
+
+#phone-picker-modal .phone-picker-close {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.32) !important;
+  color: #fca5a5 !important;
+}
+
+#phone-picker-modal .phone-picker-close:hover {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  color: #fecaca !important;
+}
+
+#phone-picker-modal .modal-body {
+  padding: 0.9rem 1rem !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.phone-picker-context {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #94a3b8;
+  padding: 0.5rem 0.65rem;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.phone-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phone-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #d1fae5;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.phone-picker-item:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.62);
+  color: #ffffff;
+}
+
+.phone-picker-item__icon {
+  display: inline-flex;
+  color: #6ee7b7;
+  flex-shrink: 0;
+}
+
+.phone-picker-item__num {
+  flex: 1 1 auto;
+}
+
+.phone-picker-item__action {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #6ee7b7;
 }
 
 .house-col__eave {

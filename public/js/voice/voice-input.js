@@ -311,7 +311,7 @@
     function createRecognition(lang) {
       const recognitionInstance = new SpeechRecognition();
       recognitionInstance.lang = lang;
-      recognitionInstance.interimResults = false;
+      recognitionInstance.interimResults = true;
       recognitionInstance.maxAlternatives = 1;
       recognitionInstance.continuous = false;
       return recognitionInstance;
@@ -319,16 +319,18 @@
 
     function setActive(flag) {
       active = flag;
-      button.style.color = flag ? accentColor : mutedColor;
       button.classList.toggle('voice-input-btn--recording', flag);
       if (flag) {
         button.setAttribute('aria-pressed', 'true');
       } else {
         button.removeAttribute('aria-pressed');
       }
+      if (typeof options.onStateChange === 'function') {
+        try { options.onStateChange({ active: flag, interim: '' }); } catch (_) {}
+      }
     }
 
-    function applyParsed(parsed) {
+    function applyParsed(parsed, rawTranscript = '') {
       const { fields } = options;
       if (fields.zone && parsed.zone) fields.zone.value = parsed.zone;
       if (fields.address && parsed.address) fields.address.value = parsed.address;
@@ -341,11 +343,28 @@
         }
       }
 
-      try { options.onApplied(parsed); } catch (error) { /* ignore */ }
+      try { options.onApplied(parsed, rawTranscript); } catch (error) { /* ignore */ }
     }
 
     async function handleResult(event) {
-      const transcript = (event.results[0] && event.results[0][0] && event.results[0][0].transcript || '').trim();
+      let interimText = '';
+      let finalText = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        const res = event.results[i];
+        const part = (res && res[0] && res[0].transcript) ? res[0].transcript : '';
+        if (res && res.isFinal) {
+          finalText += part + ' ';
+        } else {
+          interimText += part;
+        }
+      }
+      if (!finalText.trim()) {
+        if (typeof options.onStateChange === 'function') {
+          try { options.onStateChange({ active: true, interim: interimText.trim() }); } catch (_) {}
+        }
+        return;
+      }
+      const transcript = finalText.trim();
       if (!transcript) {
         if (options.fallbackLang && !triedFallback) {
           triedFallback = true;
@@ -390,7 +409,7 @@
             parsed.code = existingCode;
           }
           if (hasNoiseWords) {
-            applyParsed(parsed);
+            applyParsed(parsed, transcript);
             options.showToast(formatParsedSummary ? `Услышано: ${formatParsedSummary(parsed)}` : `Услышано`);
             return;
           }
@@ -418,7 +437,7 @@
         return;
       }
 
-      applyParsed(parsed);
+      applyParsed(parsed, transcript);
       const summary = formatParsedSummary ? formatParsedSummary(parsed) : 'Результат обработан';
       options.showToast(usedAi ? `AI уточнил: ${summary}` : `Услышано: ${summary}`);
     }
@@ -487,7 +506,9 @@
         });
         recognition.addEventListener('end', handleEnd);
         recognition.addEventListener('start', () => {
-          options.showToast('🎙 Говорите…');
+          if (typeof options.onStateChange !== 'function') {
+            options.showToast('🎙 Говорите…');
+          }
           startSpeechTimeout();
         });
         recognition.start();

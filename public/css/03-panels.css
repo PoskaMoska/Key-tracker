@@ -283,3 +283,126 @@
   justify-content: center;
   align-items: center;
 }
+
+#view-panel .view-keys-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 0.85rem 0;
+  font-size: 0.84rem !important;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.view-keys-info__text strong {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+.view-keys-toggle-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: rgba(14, 165, 233, 0.12);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.view-keys-toggle-btn:hover {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: rgba(56, 189, 248, 0.62);
+  color: #f0f9ff;
+}
+
+#view-person-phone.view-person-phone--call {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px !important;
+  padding: 0 0.72rem !important;
+  box-sizing: border-box !important;
+  border-radius: 9px;
+  border: 1px solid rgba(52, 211, 153, 0.42) !important;
+  background: rgba(16, 185, 129, 0.14) !important;
+  color: #6ee7b7 !important;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+#view-person-phone-edit {
+  height: 32px !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  box-sizing: border-box !important;
+  border-radius: 9px !important;
+}
+
+#view-person-phone.view-person-phone--call:hover {
+  background: rgba(16, 185, 129, 0.24) !important;
+  border-color: rgba(52, 211, 153, 0.72) !important;
+  color: #a7f3d0 !important;
+}
+
+/* Step 3: Calm borderless timestamp metadata inside view-panel cards */
+#view-panel .view-bundle-item {
+  padding: 0.6rem 0.85rem;
+  gap: 0.65rem;
+}
+
+#view-panel .view-bundle-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+#view-panel .view-bundle-time {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  color: #94a3b8 !important;
+  line-height: 1.2;
+}
+
+@media (max-width: 520px) {
+  #view-panel .view-bundle-right {
+    width: 100%;
+    align-items: flex-start;
+    padding-left: 1.75rem;
+    box-sizing: border-box;
+  }
+
+  #view-panel .bundle-comment-editor {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  #view-panel .view-keys-info {
+    gap: 6px;
+  }
+}
+
+/* Step 4: Primary accent on main 'Вернуть' action button */
+#view-panel .btn-return--primary {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border: 1px solid rgba(56, 189, 248, 0.48) !important;
+  color: #bae6fd !important;
+  box-shadow: none !important;
+}
+
+#view-panel .btn-return--primary:hover {
+  background: rgba(14, 165, 233, 0.28) !important;
+  border-color: rgba(56, 189, 248, 0.76) !important;
+  color: #f0f9ff !important;
+}
