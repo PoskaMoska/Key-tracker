@@ -1622,7 +1622,9 @@ function getAccessAuditLogItems() {
        if (item && item.address && areAddressesDuplicate(rawAddress, item.address)) {
          return {
            zoneNum: targetZoneStr,
+           addressIdx: idx,
            address: formatAddress(item.address),
+           access: getAddressAccessItems(item).join(' · '),
            sameZone: true,
          };
        }
@@ -1637,13 +1639,51 @@ function getAccessAuditLogItems() {
          if (item && item.address && areAddressesDuplicate(rawAddress, item.address)) {
            return {
              zoneNum: String(zNum),
+             addressIdx: idx,
              address: formatAddress(item.address),
+             access: getAddressAccessItems(item).join(' · '),
              sameZone: false,
            };
          }
        }
      }
      return null;
+   }
+
+   function renderDuplicateAddressHint(hintEl, dup) {
+     if (!hintEl) return;
+     if (!dup) {
+       hintEl.style.display = 'none';
+       hintEl.innerHTML = '';
+       return;
+     }
+     const accessLine = dup.access
+       ? `<span class="dup-address-hint__access">${escapeHtml(dup.access)}</span>`
+       : '<span class="dup-address-hint__access">Доступ пока не указан</span>';
+
+     hintEl.innerHTML = `
+       <div class="dup-address-hint__info">
+         <span class="dup-address-hint__title">Уже есть в Зоне ${escapeHtml(dup.zoneNum)}: ${escapeHtml(dup.address)}</span>
+         ${accessLine}
+       </div>
+       <button type="button" class="dup-address-hint__btn">Редактировать →</button>
+     `;
+     hintEl.style.display = 'flex';
+
+     const editBtn = hintEl.querySelector('.dup-address-hint__btn');
+     if (editBtn) {
+       editBtn.addEventListener('click', (e) => {
+         e.preventDefault();
+         e.stopPropagation();
+         if (addAddressModal && addAddressModal.style.display !== 'none') {
+           addAddressModal.style.display = 'none';
+         }
+         currentZoneNum = parseInt(dup.zoneNum, 10);
+         const zoneModalOverlay = document.getElementById('zone-access-modal');
+         if (zoneModalOverlay) zoneModalOverlay.style.display = 'flex';
+         showZoneAccessEdit(false, dup.addressIdx);
+       });
+     }
    }
 
    function isDuplicateAddressInZone(zoneNum, rawAddress, excludeIdx = -1) {
@@ -2269,6 +2309,7 @@ function showValidationErrors(errors, options = {}) {
      const codeInput = document.getElementById('access-form-code');
      if (addressInput) addressInput.classList.remove('input-error');
      if (codeInput) codeInput.classList.remove('input-error');
+     renderDuplicateAddressHint(document.getElementById('zone-edit-dup-hint'), null);
      const tkdContainer = document.getElementById('tkd-entries-container');
      if (tkdContainer) {
        tkdContainer.querySelectorAll('.input-error').forEach(el => el.classList.remove('input-error'));
@@ -2463,12 +2504,10 @@ if (editFormEl) editFormEl.style.display = 'flex';
       const dupAddr = findDuplicateAddress(currentZoneNum, normalizedAddress, excludeAddressIdx);
       if (dupAddr) {
         addressInputEl.classList.add('input-error');
-        const msg = dupAddr.sameZone
-          ? `Такой адрес уже есть в Зоне ${dupAddr.zoneNum}: «${dupAddr.address}»`
-          : `Похожий адрес уже есть в Зоне ${dupAddr.zoneNum}: «${dupAddr.address}»`;
-        showToast(msg, 'info');
+        renderDuplicateAddressHint(document.getElementById('zone-edit-dup-hint'), dupAddr);
         return;
       }
+      renderDuplicateAddressHint(document.getElementById('zone-edit-dup-hint'), null);
 
      // Initialize array if not exists
      if (!zoneAccessData[currentZoneNum]) {
@@ -2499,12 +2538,22 @@ if (editFormEl) editFormEl.style.display = 'flex';
       }
 
 const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt(editIdx, 10)] : null;
+      const addressChanged = !existingAddress || String(existingAddress.address || '').trim().toLowerCase() !== normalizedAddress.toLowerCase();
       const addrData = {
         address: normalizedAddress,
         code,
         tkdEntries,
         audit: stampAddressAudit(existingAddress && existingAddress.audit, { isNew: editIdx === '' })
       };
+      if (!addressChanged && existingAddress) {
+        if (Number.isFinite(Number(existingAddress.lat)) && Number.isFinite(Number(existingAddress.lng))) {
+          addrData.lat = Number(existingAddress.lat);
+          addrData.lng = Number(existingAddress.lng);
+        }
+        if (Array.isArray(existingAddress.polygon) && existingAddress.polygon.length >= 3) {
+          addrData.polygon = existingAddress.polygon;
+        }
+      }
 
      // Update or add
      if (editIdx !== '') {
@@ -2514,7 +2563,10 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
      }
 
      // Save to localStorage
-saveZoneAccessData();
+     saveZoneAccessData();
+     if (typeof window.syncNewAccessAddressToMap === 'function') {
+       window.syncNewAccessAddressToMap(currentZoneNum, addrData);
+     }
 
         showToast('Сохранено');
 
@@ -2716,19 +2768,33 @@ saveZoneAccessData();
       return;
     }
     
-    // Проверяем валидность токена
+    // Проверяем валидность токена (с поддержкой офлайн-режима)
     try {
       const res = await fetch(API_BASE + '/api/whoami', {
         headers: { 'Authorization': 'Bearer ' + authToken },
       });
-      if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
         logout();
         return;
       }
+      if (!res.ok) {
+        throw new Error('offline_or_server_error');
+      }
       currentUser = await res.json();
+      try {
+        localStorage.setItem('keyTrackerCachedUser', JSON.stringify(currentUser));
+      } catch (_) {}
     } catch (e) {
-      logout();
-      return;
+      let cachedUser = null;
+      try {
+        cachedUser = JSON.parse(localStorage.getItem('keyTrackerCachedUser') || 'null');
+      } catch (_) {}
+      if (cachedUser && cachedUser.name) {
+        currentUser = cachedUser;
+      } else {
+        logout();
+        return;
+      }
     }
 
     // Скрываем экран входа если пользователь авторизован
@@ -3437,7 +3503,7 @@ saveZoneAccessData();
         consider(1.2);
         continue;
       }
-      if (tCanon.startsWith(qCanon) || (qCanon.length >= 4 && qCanon.startsWith(tCanon))) {
+      if (tCanon.startsWith(qCanon) || (qCanon.length >= 4 && tCanon.length >= 4 && qCanon.startsWith(tCanon))) {
         consider(1.8);
         continue;
       }
@@ -3461,8 +3527,8 @@ saveZoneAccessData();
       }
 
       // Fuzzy Damerau-Levenshtein (typos, swapped letters, missing/extra letters)
-      if (qCanon.length >= 3 && tCanon.length >= 3) {
-        const maxDist = qCanon.length >= 8 ? 3 : qCanon.length >= 5 ? 2 : 1;
+      if (qCanon.length >= 5 && tCanon.length >= 4) {
+        const maxDist = qCanon.length >= 8 ? 3 : qCanon.length >= 6 ? 2 : 1;
         const dFull = levenshteinKeys(qCanon, tCanon);
         if (dFull <= maxDist) {
           consider(4 + dFull * 2);
@@ -3473,14 +3539,14 @@ saveZoneAccessData();
         }
 
         // Prefix fuzzy match for misspelled partial words (e.g. "тарак" -> "тараскова")
-        if (qCanon.length >= 4 && tCanon.length > qCanon.length) {
+        if (qCanon.length >= 5 && tCanon.length > qCanon.length) {
           const prefDist = levenshteinKeys(qCanon, tCanon.slice(0, qCanon.length));
           const prefMax = qCanon.length >= 7 ? 2 : 1;
           if (prefDist <= prefMax) consider(5 + prefDist * 2);
         }
 
         // Phonetic fuzzy fallback (e.g. "сумгоитска", "шефченка")
-        if (qPhon.length >= 4 && tPhon.length >= 4) {
+        if (qPhon.length >= 5 && tPhon.length >= 5) {
           const pMax = qPhon.length >= 7 ? 2 : 1;
           const dPhon = levenshteinKeys(qPhon, tPhon);
           if (dPhon <= pMax) {
@@ -4464,7 +4530,8 @@ saveZoneAccessData();
           <span class="bundle-house-row__street">${pinSvg}<span>${escapeHtml(formattedAddr)}</span></span>
           <button type="button" class="access-search-item__map" title="Открыть на карте" aria-label="Открыть на карте">${mapSvg}</button>
         </div>
-        ${(accessHtml || tkdHtml) ? `<div class="bundle-house-row__meta">${accessHtml}${tkdHtml}</div>` : ''}
+        ${accessHtml ? `<div class="bundle-house-row__meta">${accessHtml}</div>` : ''}
+        ${tkdHtml ? `<div class="bundle-house-row__meta">${tkdHtml}</div>` : ''}
       `;
 
       row.querySelector('.access-search-item__map')?.addEventListener('click', (e) => {
@@ -4524,7 +4591,7 @@ saveZoneAccessData();
 
     const bundleHousesMap = buildBundleToAddressesMap();
     const houseIconSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
-    const hookPegSvg = '<svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="2" y1="2.5" x2="22" y2="2.5" stroke-opacity="0.38"/><path d="M12 2.5v5.5a2.3 2.3 0 1 1-2.3 2.3"/></svg>';
+    const hookPegSvg = '<svg width="24" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-linecap="round"><line x1="3" y1="3.5" x2="21" y2="3.5" stroke-width="1.6" stroke-opacity="0.35"/><circle cx="12" cy="3.5" r="2.2" fill="currentColor" stroke="none"/><rect x="10.3" y="5.5" width="3.4" height="10.5" rx="1.7" stroke-width="1.65"/></svg>';
     const keyTagSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>';
 
     const bundles = zoneId
@@ -5404,6 +5471,8 @@ saveZoneAccessData();
     }
 
     viewBundles.innerHTML = '';
+    const viewBundleHousesMap = buildBundleToAddressesMap();
+    const viewHouseSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
     // Отображаем ключи сотрудника
     personBundles.forEach((bundle) => {
@@ -5426,6 +5495,20 @@ saveZoneAccessData();
       const label = document.createElement('label');
       label.className = 'view-bundle-label';
       label.innerHTML = `<span class="bundle-item__zone">${escapeHtml(bundle.zoneName)}</span> <span class="bundle-item__sep">·</span> <span class="bundle-item__tkd">${escapeHtml(bundle.tkdRange)}</span>`;
+      const bHouses = viewBundleHousesMap.get(bundle.bundleId) || [];
+      if (bHouses.length) {
+        const hBtn = document.createElement('button');
+        hBtn.type = 'button';
+        hBtn.className = 'bundle-houses-btn';
+        hBtn.title = `Дома этой связки (${bHouses.length})`;
+        hBtn.innerHTML = `${viewHouseSvg}<span>${bHouses.length}</span>`;
+        hBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openBundleHousesModal(bundle, bHouses);
+        });
+        label.appendChild(hBtn);
+      }
       
       const timeInfo = document.createElement('span');
       timeInfo.className = 'view-bundle-time';
@@ -5607,6 +5690,43 @@ saveZoneAccessData();
     }
   }
 
+  const historyPersonPicker = document.getElementById('history-person-picker');
+  const historyPersonTrigger = document.getElementById('history-person-trigger');
+  const historyPersonLabel = document.getElementById('history-person-label');
+  const historyPersonMenu = document.getElementById('history-person-menu');
+
+  function closeHistoryPersonMenu() {
+    if (historyPersonPicker) historyPersonPicker.classList.remove('is-open');
+    if (historyPersonMenu) historyPersonMenu.style.display = 'none';
+    if (historyPersonTrigger) historyPersonTrigger.setAttribute('aria-expanded', 'false');
+  }
+
+  if (historyPersonTrigger && historyPersonMenu && historyPersonPicker) {
+    historyPersonTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !historyPersonPicker.classList.contains('is-open');
+      if (willOpen) {
+        historyPersonPicker.classList.add('is-open');
+        historyPersonMenu.style.display = 'flex';
+        historyPersonTrigger.setAttribute('aria-expanded', 'true');
+      } else {
+        closeHistoryPersonMenu();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (historyPersonPicker.classList.contains('is-open') && !historyPersonPicker.contains(e.target)) {
+        closeHistoryPersonMenu();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && historyPersonPicker.classList.contains('is-open')) {
+        closeHistoryPersonMenu();
+      }
+    });
+  }
+
   function updateHistoryPersonFilter() {
     if (!historyPersonFilter) return;
     const currentValue = historyFilterPerson || historyPersonFilter.value;
@@ -5630,8 +5750,53 @@ saveZoneAccessData();
       historyPersonFilter.appendChild(opt);
     });
     // Restore selection if still valid
-    if (currentValue && uniquePeople.includes(currentValue)) {
-      historyPersonFilter.value = currentValue;
+    const resolvedVal = (currentValue && uniquePeople.includes(currentValue)) ? currentValue : '';
+    historyPersonFilter.value = resolvedVal;
+    if (historyPersonLabel) {
+      historyPersonLabel.textContent = resolvedVal || 'Все сотрудники';
+    }
+
+    if (historyPersonMenu) {
+      const checkSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      const usersSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+      historyPersonMenu.innerHTML = '';
+
+      const appendOption = (value, labelText, isAll = false) => {
+        const isSelected = value === resolvedVal;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'history-person-picker__opt' + (isSelected ? ' is-selected' : '');
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+
+        let avatarHtml = '';
+        if (isAll) {
+          avatarHtml = `<span class="history-person-picker__avatar history-person-picker__avatar--all">${usersSvg}</span>`;
+        } else {
+          const initials = getPersonInitials(labelText);
+          const tone = getPersonAvatarTone(labelText);
+          avatarHtml = `<span class="history-person-picker__avatar" style="background:${tone.bg};border-color:${tone.border};color:${tone.color};">${escapeHtml(initials)}</span>`;
+        }
+
+        btn.innerHTML =
+          avatarHtml +
+          `<span class="history-person-picker__opt-name">${escapeHtml(labelText)}</span>` +
+          (isSelected ? `<span class="history-person-picker__check">${checkSvg}</span>` : '');
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          historyPersonFilter.value = value;
+          historyFilterPerson = value;
+          if (historyPersonLabel) historyPersonLabel.textContent = labelText;
+          closeHistoryPersonMenu();
+          updateHistoryPersonFilter();
+          loadHistory({ append: false });
+        });
+        historyPersonMenu.appendChild(btn);
+      };
+
+      appendOption('', 'Все сотрудники', true);
+      uniquePeople.forEach((person) => appendOption(person, person, false));
     }
   }
 
@@ -5827,19 +5992,6 @@ saveZoneAccessData();
       }).join('')
         + (extraTkds > 0 ? `<span class="access-search-item__tkd">+${extraTkds}</span>` : '');
 
-      // Deduplicated live bundle status pills for this address's TKDs
-      const seenBundleIds = new Set();
-      const bundlePills = [];
-      validTkdEntries.forEach((entry) => {
-        const bundleInfo = findBundleForTkdCode(entry.tkd);
-        if (bundleInfo && bundleInfo.bundleId && !seenBundleIds.has(bundleInfo.bundleId)) {
-          seenBundleIds.add(bundleInfo.bundleId);
-          const pillHtml = buildTkdBundlePillHtml(bundleInfo);
-          if (pillHtml) bundlePills.push(pillHtml);
-        }
-      });
-      const bundlePillsHtml = bundlePills.join('');
-
       const accessHtml = item.addr ? buildAddressCardAccessHtml(item.addr) : '';
 
       const el = document.createElement('div');
@@ -5858,7 +6010,8 @@ saveZoneAccessData();
             <button type="button" class="access-search-item__map" title="Открыть на карте" aria-label="Открыть на карте"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></button>
           </div>
         </div>
-        ${(accessHtml || tkdPillsHtml || bundlePillsHtml) ? `<div class="access-search-item__meta">${accessHtml}${tkdPillsHtml}${bundlePillsHtml}</div>` : ''}
+        ${accessHtml ? `<div class="access-search-item__meta access-search-item__meta--access">${accessHtml}</div>` : ''}
+        ${tkdPillsHtml ? `<div class="access-search-item__meta access-search-item__meta--tkd">${tkdPillsHtml}</div>` : ''}
       `;
 
       const mapBtn = el.querySelector('.access-search-item__map');
@@ -6428,14 +6581,48 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     });
   }
 
+  if (editFormAddress) {
+    editFormAddress.addEventListener('blur', () => {
+      const val = editFormAddress.value.trim();
+      const idxInputEl = document.getElementById('edit-address-idx');
+      const excludeIdx = idxInputEl && idxInputEl.value !== '' ? parseInt(idxInputEl.value, 10) : -1;
+      const dup = val ? findDuplicateAddress(currentZoneNum, val, excludeIdx) : null;
+      renderDuplicateAddressHint(document.getElementById('zone-edit-dup-hint'), dup);
+    });
+    editFormAddress.addEventListener('input', () => {
+      editFormAddress.classList.remove('input-error');
+      const hintEl = document.getElementById('zone-edit-dup-hint');
+      if (hintEl && hintEl.style.display !== 'none') {
+        const val = editFormAddress.value.trim();
+        const idxInputEl = document.getElementById('edit-address-idx');
+        const excludeIdx = idxInputEl && idxInputEl.value !== '' ? parseInt(idxInputEl.value, 10) : -1;
+        renderDuplicateAddressHint(hintEl, val ? findDuplicateAddress(currentZoneNum, val, excludeIdx) : null);
+      }
+    });
+  }
+
   if (modalAddAddress) {
     modalAddAddress.addEventListener('blur', () => {
-      if (modalZoneManuallySelected) return;
-      const guessed = guessZoneForAddress(modalAddAddress.value);
-      if (guessed && modalAddZone && modalAddZone.value !== guessed.zone) {
-        setModalAddZoneValue(guessed.zone);
-        flashModalInput(modalAddZoneTrigger);
-        showToast(`Зона ${guessed.zone} определена по улице`, 'info');
+      const val = modalAddAddress.value.trim();
+      const currentZ = modalAddZone ? modalAddZone.value : '1';
+      const dup = val ? findDuplicateAddress(currentZ, val, -1) : null;
+      renderDuplicateAddressHint(document.getElementById('modal-add-dup-hint'), dup);
+      if (!dup && !modalZoneManuallySelected && val) {
+        const guessed = guessZoneForAddress(val);
+        if (guessed && modalAddZone && modalAddZone.value !== guessed.zone) {
+          setModalAddZoneValue(guessed.zone);
+          flashModalInput(modalAddZoneTrigger);
+          showToast(`Зона ${guessed.zone} определена по улице`, 'info');
+        }
+      }
+    });
+    modalAddAddress.addEventListener('input', () => {
+      modalAddAddress.classList.remove('input-error');
+      const hintEl = document.getElementById('modal-add-dup-hint');
+      if (hintEl && hintEl.style.display !== 'none') {
+        const val = modalAddAddress.value.trim();
+        const currentZ = modalAddZone ? modalAddZone.value : '1';
+        renderDuplicateAddressHint(hintEl, val ? findDuplicateAddress(currentZ, val, -1) : null);
       }
     });
   }
@@ -6446,7 +6633,11 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     setModalAddZoneValue(targetZone);
     closeModalZoneMenu();
     if (modalQuickPasteInput) modalQuickPasteInput.value = '';
-    if (modalAddAddress) modalAddAddress.value = address;
+    if (modalAddAddress) {
+      modalAddAddress.value = address;
+      modalAddAddress.classList.remove('input-error');
+    }
+    renderDuplicateAddressHint(document.getElementById('modal-add-dup-hint'), null);
     if (modalAddCode) modalAddCode.value = '';
     if (modalAddTkdContainer) modalAddTkdContainer.innerHTML = '';
     addAddressModal.style.display = 'flex';
@@ -6550,12 +6741,10 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       const dupModalAddr = findDuplicateAddress(zoneNum, address, -1);
       if (dupModalAddr) {
         if (modalAddAddress) modalAddAddress.classList.add('input-error');
-        const msg = dupModalAddr.sameZone
-          ? `Такой адрес уже есть в Зоне ${dupModalAddr.zoneNum}: «${dupModalAddr.address}»`
-          : `Похожий адрес уже есть в Зоне ${dupModalAddr.zoneNum}: «${dupModalAddr.address}»`;
-        showToast(msg, 'info');
+        renderDuplicateAddressHint(document.getElementById('modal-add-dup-hint'), dupModalAddr);
         return;
       }
+      renderDuplicateAddressHint(document.getElementById('modal-add-dup-hint'), null);
 
       let tkdEntries = [];
       if (modalAddTkdContainer && modalAddTkdContainer.querySelectorAll('.tkd-form-row').length > 0) {
@@ -6579,14 +6768,18 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         zoneAccessData[zoneNum] = [];
       }
 
-      zoneAccessData[zoneNum].push({
+      const newEntry = {
         address: address,
         code: code || '',
         tkdEntries,
         audit: stampAddressAudit(null, { isNew: true })
-      });
+      };
+      zoneAccessData[zoneNum].push(newEntry);
 
       saveZoneAccessData();
+      if (typeof window.syncNewAccessAddressToMap === 'function') {
+        window.syncNewAccessAddressToMap(zoneNum, newEntry);
+      }
       showToast(`Адрес "${address}" добавлен в Зону ${zoneNum}`, 'success');
       addAddressModal.style.display = 'none';
     });
@@ -6728,10 +6921,6 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
           if (newPersonPassword) newPersonPassword.value = '';
           if (newPersonRole) newPersonRole.value = 'USER';
           syncRoleSegmented('new-person-role-segmented', 'USER');
-          const addFormEl = document.getElementById('add-person-form');
-          const toggleAddBtn = document.getElementById('btn-toggle-add-person');
-          if (addFormEl) addFormEl.style.display = 'none';
-          if (toggleAddBtn) toggleAddBtn.classList.remove('active');
         } catch (error) {
           console.error('Error adding person:', error);
           showCustomAlert('Ошибка при добавлении сотрудника: ' + error.message);
@@ -7139,18 +7328,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     });
   }
 
-  const btnToggleAddPerson = document.getElementById('btn-toggle-add-person');
-  const addPersonFormEl = document.getElementById('add-person-form');
-  if (btnToggleAddPerson && addPersonFormEl) {
-    btnToggleAddPerson.addEventListener('click', () => {
-      const isOpen = addPersonFormEl.style.display !== 'none';
-      addPersonFormEl.style.display = isOpen ? 'none' : '';
-      btnToggleAddPerson.classList.toggle('active', !isOpen);
-      if (!isOpen && newPersonName) {
-        newPersonName.focus();
-      }
-    });
-  }
+  // Add-person form is always visible above the employee list
 
   const newPersonRoleSeg = document.getElementById('new-person-role-segmented');
   if (newPersonRoleSeg) {
@@ -7730,7 +7908,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       });
     });
 
-    // Register service worker for push notifications
+    // Register service worker for push notifications & offline cache
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch((e) => {
         console.error('SW registration error:', e);
@@ -7739,6 +7917,1741 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         if (event.data && event.data.type === 'OPEN_MY_KEYS') {
           openMyKeysCard();
         }
+      });
+    }
+
+    // ===== Offline / Online banner & auto-sync =====
+    const offlineBanner = document.getElementById('offline-banner');
+    let offlineSyncedTimer = null;
+
+    function updateOfflineBanner(justReconnected = false) {
+      if (!offlineBanner) return;
+      const textEl = offlineBanner.querySelector('.offline-banner__text');
+      if (offlineSyncedTimer) {
+        clearTimeout(offlineSyncedTimer);
+        offlineSyncedTimer = null;
+      }
+      if (!navigator.onLine) {
+        offlineBanner.classList.remove('offline-banner--synced');
+        if (textEl) textEl.textContent = 'Офлайн-режим — база адресов и ключи доступны из кэша';
+        offlineBanner.style.display = 'flex';
+      } else if (justReconnected) {
+        offlineBanner.classList.add('offline-banner--synced');
+        if (textEl) textEl.textContent = 'Связь восстановлена — данные обновлены';
+        offlineBanner.style.display = 'flex';
+        offlineSyncedTimer = setTimeout(() => {
+          offlineBanner.style.display = 'none';
+          offlineBanner.classList.remove('offline-banner--synced');
+        }, 3200);
+      } else {
+        offlineBanner.style.display = 'none';
+      }
+    }
+
+    updateOfflineBanner(false);
+    window.addEventListener('offline', () => updateOfflineBanner(false));
+    window.addEventListener('online', () => {
+      updateOfflineBanner(true);
+      if (authToken) {
+        load();
+        loadZoneAccessDataFromServer();
+      }
+    });
+
+    // ===== Interactive Cherkasy Access Map (Leaflet + Dark CartoDB + Nominatim cache) =====
+    const accessMapModal = document.getElementById('access-map-modal');
+    const btnOpenAccessMap = document.getElementById('btn-open-access-map');
+    const btnCloseAccessMap = document.getElementById('close-access-map-modal');
+    const btnAccessMapGps = document.getElementById('btn-access-map-gps');
+    const accessMapZonesEl = document.getElementById('access-map-zones');
+    const accessMapLayerFilterEl = document.getElementById('access-map-layer-filter');
+    const accessMapStatusFilterEl = document.getElementById('access-map-status-filter');
+    const accessMapStatsEl = document.getElementById('access-map-stats');
+    const accessMapCanvasEl = document.getElementById('access-map-canvas');
+    const accessMapCanvas3DEl = document.getElementById('access-map-canvas-3d');
+    const accessMapLoadingEl = document.getElementById('access-map-loading');
+    const btnAccessMap3D = document.getElementById('btn-access-map-3d');
+    const btnAccessMapMyRoute = document.getElementById('btn-access-map-my-route');
+    const btnAccessMapFullscreen = document.getElementById('btn-access-map-fullscreen');
+    const accessMapSearchInput = document.getElementById('access-map-search');
+    const accessMapSearchClear = document.getElementById('access-map-search-clear');
+    const accessMapSearchResults = document.getElementById('access-map-search-results');
+
+    const CHERKASY_CENTER = [49.4444, 32.0598];
+    let leafletLoadPromise = null;
+    let maplibreLoadPromise = null;
+    let accessMapInstance = null;
+    let accessMap3DInstance = null;
+    let accessMap3DReady = false;
+    let accessMapIs3D = false;
+    let accessMap3DUserMarker = null;
+    let accessMap3DPopup = null;
+    let accessMapMarkersLayer = null;
+    let accessMapZoneBoundaryLayer = null;
+    let accessMapUserMarker = null;
+    let accessMapSelectedZone = 'all';
+    let accessMapLayerFilter = 'all';
+    let accessMapStatusFilter = 'all';
+    let accessMapGeocodeRunId = 0;
+    let accessMapUserInteracted = false;
+    let precomputedZoneBoundaries = null;
+    let precomputedTkdHouses = null;
+    let accessMapUserCoords = null;
+    let tkdPolygonCache = {};
+    try {
+      tkdPolygonCache = JSON.parse(localStorage.getItem('tkdHousePolygonsV1') || '{}') || {};
+    } catch (_) {
+      tkdPolygonCache = {};
+    }
+    const failedGeocodeKeys = new Set();
+    const checkedNoPolygonKeys = new Set();
+    const activeMapLayersByKey = new Map();
+    const activePopupTargetsByKey = new Map();
+
+    async function ensureTkdHousesLoaded() {
+      if (precomputedTkdHouses) return precomputedTkdHouses;
+      try {
+        const res = await fetch('/js/tkd-houses.json?v=' + Date.now());
+        if (res.ok) {
+          const data = await res.json();
+          precomputedTkdHouses = Array.isArray(data) ? data : [];
+          precomputedTkdHouses.forEach((h) => {
+            const k = `${String(h.zone)}::${h.address}`;
+            if (Array.isArray(tkdPolygonCache[k]) && tkdPolygonCache[k].length >= 3) {
+              h.polygon = tkdPolygonCache[k];
+            }
+          });
+          return precomputedTkdHouses;
+        }
+      } catch (_) {}
+      precomputedTkdHouses = [];
+      return precomputedTkdHouses;
+    }
+
+    function normalizeMapAddrKey(raw) {
+      return String(raw || '')
+        .toLowerCase()
+        .replace(/\[[^\]]*\]/g, '')
+        .replace(/^(вул\.?|ул\.?|бульв\.?|бул\.?|б-р|просп\.?|пр-т|пров\.?|пер\.?)\s*/g, '')
+        .replace(/['’`ʼ".,]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function ensureMapLibreLoaded() {
+      if (window.maplibregl && typeof window.maplibregl.Map === 'function') {
+        return Promise.resolve(window.maplibregl);
+      }
+      if (maplibreLoadPromise) return maplibreLoadPromise;
+      maplibreLoadPromise = new Promise((resolve, reject) => {
+        if (!document.getElementById('maplibre-css-cdn')) {
+          const link = document.createElement('link');
+          link.id = 'maplibre-css-cdn';
+          link.rel = 'stylesheet';
+          link.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
+          document.head.appendChild(link);
+        }
+        const script = document.createElement('script');
+        script.id = 'maplibre-js-cdn';
+        script.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+        script.async = true;
+        script.onload = () => {
+          if (window.maplibregl) resolve(window.maplibregl);
+          else reject(new Error('MapLibre failed to initialize'));
+        };
+        script.onerror = () => {
+          maplibreLoadPromise = null;
+          reject(new Error('Нет подключения для загрузки 3D-карты'));
+        };
+        document.head.appendChild(script);
+      });
+      return maplibreLoadPromise;
+    }
+
+    function resolveMapVisualKind(hasAccess, isMine) {
+      if (accessMapLayerFilter === 'access') return 'access';
+      if (accessMapLayerFilter === 'tkd') return 'tkd';
+      if (accessMapLayerFilter === 'my_keys') return 'mine';
+      if (isMine) return 'mine';
+      if (hasAccess) return 'access';
+      return 'tkd';
+    }
+
+    function get3DStatusColor(kind) {
+      switch (kind) {
+        case 'mine': return { fill: '#38bdf8', stroke: '#bae6fd', height: 35 };
+        case 'access': return { fill: '#10b981', stroke: '#6ee7b7', height: 32 };
+        case 'tkd':
+        default: return { fill: '#eab308', stroke: '#fef08a', height: 28 };
+      }
+    }
+
+    function expandGeoRingMeters(ring, meters = 1.5) {
+      if (!Array.isArray(ring) || ring.length < 4) return ring;
+      const pts = ring.slice(0, -1);
+      let cLng = 0;
+      let cLat = 0;
+      pts.forEach((p) => { cLng += p[0]; cLat += p[1]; });
+      cLng /= pts.length;
+      cLat /= pts.length;
+      const padLng = meters / 72400;
+      const padLat = meters / 111320;
+      const out = pts.map((p) => {
+        const dx = p[0] - cLng;
+        const dy = p[1] - cLat;
+        const len = Math.hypot(dx / padLng, dy / padLat) || 1;
+        return [p[0] + dx / len, p[1] + dy / len];
+      });
+      out.push([out[0][0], out[0][1]]);
+      return out;
+    }
+
+    function makeSmallSquareRing(lat, lng) {
+      const dLat = 0.00009;
+      const dLng = 0.00014;
+      return [
+        [lng - dLng, lat - dLat],
+        [lng + dLng, lat - dLat],
+        [lng + dLng, lat + dLat],
+        [lng - dLng, lat + dLat],
+        [lng - dLng, lat - dLat],
+      ];
+    }
+
+    function build3DGeoJsonData() {
+      const entries = getFilteredMapEntries();
+      const buildingFeatures = [];
+      const labelFeatures = [];
+
+      entries.forEach((item) => {
+        const lat = Number(item.addr.lat);
+        const lng = Number(item.addr.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        const isMine = (item.mapStatus || getAddressMapStatus(item.addr).status) === 'mine';
+        const kind = resolveMapVisualKind(item.hasAccess, isMine);
+        const colors = get3DStatusColor(kind);
+        const houseNum = extractHouseNumberForMap(item.addr.address);
+        let ring;
+        if (Array.isArray(item.addr.polygon) && item.addr.polygon.length >= 3) {
+          ring = item.addr.polygon.map((p) => [Number(p[1]), Number(p[0])]);
+          const first = ring[0];
+          const last = ring[ring.length - 1];
+          if (first[0] !== last[0] || first[1] !== last[1]) {
+            ring.push([first[0], first[1]]);
+          }
+          ring = expandGeoRingMeters(ring, 1.6);
+        } else {
+          ring = makeSmallSquareRing(lat, lng);
+        }
+
+        buildingFeatures.push({
+          type: 'Feature',
+          properties: {
+            zoneNum: String(item.zoneNum),
+            addrIdx: item.addrIdx,
+            isTkdOnly: item.isTkdOnly ? 1 : 0,
+            rawAddress: String(item.addr.address || ''),
+            fillColor: colors.fill,
+            strokeColor: colors.stroke,
+            height: colors.height || 26,
+          },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [ring],
+          },
+        });
+
+        if (houseNum) {
+          labelFeatures.push({
+            type: 'Feature',
+            properties: { label: houseNum },
+            geometry: { type: 'Point', coordinates: [lng, lat] },
+          });
+        }
+      });
+
+      const boundaryFeatures = [];
+      if (accessMapSelectedZone !== 'all') {
+        const hull = precomputedZoneBoundaries && Array.isArray(precomputedZoneBoundaries[String(accessMapSelectedZone)])
+          ? precomputedZoneBoundaries[String(accessMapSelectedZone)]
+          : null;
+        if (hull && hull.length >= 3) {
+          const ring = hull.map((p) => [Number(p[1]), Number(p[0])]);
+          ring.push([ring[0][0], ring[0][1]]);
+          boundaryFeatures.push({
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Polygon', coordinates: [ring] },
+          });
+        }
+      }
+
+      return {
+        buildings: { type: 'FeatureCollection', features: buildingFeatures },
+        labels: { type: 'FeatureCollection', features: labelFeatures },
+        boundary: { type: 'FeatureCollection', features: boundaryFeatures },
+      };
+    }
+
+    function sync3DMapData(fitToZone = false) {
+      if (!accessMap3DInstance || !accessMap3DReady) return;
+      const geo = build3DGeoJsonData();
+      const bSrc = accessMap3DInstance.getSource('access-buildings-3d');
+      const lSrc = accessMap3DInstance.getSource('access-labels-3d');
+      const zSrc = accessMap3DInstance.getSource('zone-boundary-3d');
+      if (bSrc) bSrc.setData(geo.buildings);
+      if (lSrc) lSrc.setData(geo.labels);
+      if (zSrc) zSrc.setData(geo.boundary);
+
+      if (fitToZone && accessMapIs3D) {
+        if (accessMapSelectedZone !== 'all' && geo.boundary.features.length) {
+          const coords = geo.boundary.features[0].geometry.coordinates[0];
+          const lngs = coords.map((c) => c[0]);
+          const lats = coords.map((c) => c[1]);
+          accessMap3DInstance.fitBounds(
+            [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+            { padding: 48, pitch: 54, bearing: -16, maxZoom: 16.5, duration: 750 }
+          );
+        } else if (accessMapSelectedZone === 'all') {
+          accessMap3DInstance.flyTo({
+            center: [CHERKASY_CENTER[1], CHERKASY_CENTER[0]],
+            zoom: 13.5,
+            pitch: 52,
+            bearing: -16,
+            duration: 750,
+          });
+        }
+      }
+    }
+
+    async function enable3DMapMode() {
+      if (!accessMapCanvas3DEl || !accessMapCanvasEl) return;
+      if (accessMapLoadingEl) {
+        accessMapLoadingEl.textContent = 'Загрузка 3D-карты…';
+        accessMapLoadingEl.style.display = 'flex';
+      }
+      try {
+        const ml = await ensureMapLibreLoaded();
+        accessMapIs3D = true;
+        accessMapCanvas3DEl.style.display = 'block';
+        accessMapCanvasEl.style.visibility = 'hidden';
+        if (btnAccessMap3D) {
+          btnAccessMap3D.classList.add('active');
+          btnAccessMap3D.setAttribute('aria-pressed', 'true');
+        }
+
+        const c = accessMapInstance ? accessMapInstance.getCenter() : { lat: CHERKASY_CENTER[0], lng: CHERKASY_CENTER[1] };
+        const z = accessMapInstance ? Math.max(accessMapInstance.getZoom(), 14.5) : 14.5;
+
+        if (!accessMap3DInstance) {
+          accessMap3DInstance = new ml.Map({
+            container: accessMapCanvas3DEl,
+            style: 'https://tiles.openfreemap.org/styles/dark',
+            center: [c.lng, c.lat],
+            zoom: z,
+            pitch: 56,
+            bearing: -18,
+            antialias: true,
+          });
+          accessMap3DInstance.addControl(new ml.NavigationControl({ visualizePitch: true }), 'top-left');
+
+          accessMap3DInstance.on('load', () => {
+            accessMap3DReady = true;
+            // 1. Extrude surrounding Cherkasy buildings in dark slate (capped at 22m so colored buildings cleanly encase them)
+            if (accessMap3DInstance.getSource('openmaptiles')) {
+              accessMap3DInstance.addLayer({
+                id: 'cherkasy-3d-buildings',
+                source: 'openmaptiles',
+                'source-layer': 'building',
+                type: 'fill-extrusion',
+                minzoom: 13,
+                paint: {
+                  'fill-extrusion-color': '#1e293b',
+                  'fill-extrusion-height': ['min', ['coalesce', ['get', 'render_height'], 11], 22],
+                  'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+                  'fill-extrusion-opacity': 0.82,
+                  'fill-extrusion-vertical-gradient': true,
+                },
+              });
+            }
+
+            // 2. Zone boundary layer on ground plane
+            accessMap3DInstance.addSource('zone-boundary-3d', {
+              type: 'geojson',
+              data: { type: 'FeatureCollection', features: [] },
+            });
+            accessMap3DInstance.addLayer({
+              id: 'zone-boundary-3d-fill',
+              type: 'fill',
+              source: 'zone-boundary-3d',
+              paint: { 'fill-color': '#0ea5e9', 'fill-opacity': 0.1 },
+            });
+            accessMap3DInstance.addLayer({
+              id: 'zone-boundary-3d-line',
+              type: 'line',
+              source: 'zone-boundary-3d',
+              paint: {
+                'line-color': '#38bdf8',
+                'line-width': 2.5,
+                'line-dasharray': [4, 3],
+                'line-opacity': 0.9,
+              },
+            });
+
+            // 3. Glowing 3D extruded buildings from our access DB
+            accessMap3DInstance.addSource('access-buildings-3d', {
+              type: 'geojson',
+              data: { type: 'FeatureCollection', features: [] },
+            });
+            accessMap3DInstance.addLayer({
+              id: 'access-buildings-3d-fill',
+              type: 'fill-extrusion',
+              source: 'access-buildings-3d',
+              paint: {
+                'fill-extrusion-color': ['get', 'fillColor'],
+                'fill-extrusion-height': ['get', 'height'],
+                'fill-extrusion-base': 0,
+                'fill-extrusion-opacity': 1,
+                'fill-extrusion-vertical-gradient': true,
+              },
+            });
+
+            // 4. House number labels disabled (full address & number shown on click popup)
+            accessMap3DInstance.addSource('access-labels-3d', {
+              type: 'geojson',
+              data: { type: 'FeatureCollection', features: [] },
+            });
+
+            accessMap3DInstance.on('mouseenter', 'access-buildings-3d-fill', () => {
+              accessMap3DInstance.getCanvas().style.cursor = 'pointer';
+            });
+            accessMap3DInstance.on('mouseleave', 'access-buildings-3d-fill', () => {
+              accessMap3DInstance.getCanvas().style.cursor = '';
+            });
+            accessMap3DInstance.on('click', 'access-buildings-3d-fill', (ev) => {
+              const feat = ev.features && ev.features[0];
+              if (!feat || !feat.properties) return;
+              const zNum = String(feat.properties.zoneNum);
+              const isTkdOnly = Number(feat.properties.isTkdOnly) === 1;
+              let html = '';
+              if (isTkdOnly) {
+                const rawAddr = String(feat.properties.rawAddress || '');
+                const tkdHouse = Array.isArray(precomputedTkdHouses)
+                  ? precomputedTkdHouses.find((h) => String(h.zone) === zNum && h.address === rawAddr)
+                  : null;
+                const fakeAddr = tkdHouse || { address: rawAddr, tkdEntries: [] };
+                html = buildAccessMapPopupHtml(zNum, -1, fakeAddr, getAddressMapStatus(fakeAddr), true);
+              } else {
+                const aIdx = Number(feat.properties.addrIdx);
+                const list = Array.isArray(zoneAccessData[zNum]) ? zoneAccessData[zNum] : [];
+                const addr = list[aIdx];
+                if (!addr) return;
+                html = buildAccessMapPopupHtml(zNum, aIdx, addr, getAddressMapStatus(addr), false);
+              }
+              if (accessMap3DPopup) accessMap3DPopup.remove();
+              accessMap3DPopup = new ml.Popup({ maxWidth: '280px', offset: 12 })
+                .setLngLat(ev.lngLat)
+                .setHTML(html)
+                .addTo(accessMap3DInstance);
+            });
+
+            sync3DMapData(false);
+            accessMap3DInstance.resize();
+            if (accessMapLoadingEl) accessMapLoadingEl.style.display = 'none';
+          });
+          accessMap3DInstance.on('error', (ev) => {
+            console.error('MapLibre 3D error:', ev && ev.error);
+          });
+        } else {
+          accessMap3DInstance.resize();
+          accessMap3DInstance.easeTo({
+            center: [c.lng, c.lat],
+            zoom: z,
+            pitch: 56,
+            bearing: -18,
+            duration: 600,
+          });
+          sync3DMapData(false);
+          if (accessMapLoadingEl) accessMapLoadingEl.style.display = 'none';
+        }
+      } catch (err) {
+        console.error('3D map init failed:', err);
+        accessMapIs3D = false;
+        if (accessMapCanvasEl) accessMapCanvasEl.style.visibility = 'visible';
+        if (accessMapCanvas3DEl) accessMapCanvas3DEl.style.display = 'none';
+        if (btnAccessMap3D) {
+          btnAccessMap3D.classList.remove('active');
+          btnAccessMap3D.setAttribute('aria-pressed', 'false');
+        }
+        if (accessMapLoadingEl) accessMapLoadingEl.style.display = 'none';
+        showToast('Не удалось загрузить 3D-карту', 'info');
+      }
+    }
+
+    function disable3DMapMode() {
+      accessMapIs3D = false;
+      if (btnAccessMap3D) {
+        btnAccessMap3D.classList.remove('active');
+        btnAccessMap3D.setAttribute('aria-pressed', 'false');
+      }
+      if (accessMap3DInstance && accessMapInstance) {
+        const c = accessMap3DInstance.getCenter();
+        const z = Math.round(accessMap3DInstance.getZoom());
+        accessMapInstance.setView([c.lat, c.lng], Math.min(Math.max(z, 12), 18));
+      }
+      if (accessMapCanvas3DEl) accessMapCanvas3DEl.style.display = 'none';
+      if (accessMapCanvasEl) accessMapCanvasEl.style.visibility = 'visible';
+      if (accessMapInstance) {
+        setTimeout(() => accessMapInstance.invalidateSize(), 50);
+      }
+    }
+
+    async function ensureZoneBoundariesLoaded() {
+      if (precomputedZoneBoundaries) return precomputedZoneBoundaries;
+      try {
+        const res = await fetch('/js/zone-boundaries.json?v=' + Date.now());
+        if (res.ok) {
+          precomputedZoneBoundaries = await res.json();
+          return precomputedZoneBoundaries;
+        }
+      } catch (_) {}
+      precomputedZoneBoundaries = {};
+      return precomputedZoneBoundaries;
+    }
+
+    function syncAccessMapZoomClass() {
+      if (!accessMapInstance || !accessMapCanvasEl) return;
+      const z = accessMapInstance.getZoom();
+      accessMapCanvasEl.classList.toggle('access-map-zoom-far', z < 14);
+    }
+
+    function hasRecordedAccess(addr) {
+      return getAddressAccessItems(addr).length > 0;
+    }
+
+    function computePaddedZoneHull(rawPoints) {
+      if (!Array.isArray(rawPoints) || rawPoints.length < 2) return null;
+      const pts = rawPoints
+        .map((p) => [Number(p[0]), Number(p[1])])
+        .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      if (pts.length < 2) return null;
+
+      // Deduplicate and sort by lng, then lat (Andrew's monotone chain)
+      pts.sort((a, b) => (a[1] !== b[1] ? a[1] - b[1] : a[0] - b[0]));
+      const cross = (o, a, b) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
+      let hull = [];
+      if (pts.length === 2) {
+        hull = pts;
+      } else {
+        const lower = [];
+        for (const p of pts) {
+          while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+            lower.pop();
+          }
+          lower.push(p);
+        }
+        const upper = [];
+        for (let i = pts.length - 1; i >= 0; i -= 1) {
+          const p = pts[i];
+          while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+            upper.pop();
+          }
+          upper.push(p);
+        }
+        upper.pop();
+        lower.pop();
+        hull = lower.concat(upper);
+      }
+      if (hull.length < 2) return null;
+
+      // Expand hull ~55m outward from centroid so the zone frame wraps cleanly outside buildings
+      let cLat = 0;
+      let cLng = 0;
+      hull.forEach((p) => {
+        cLat += p[0];
+        cLng += p[1];
+      });
+      cLat /= hull.length;
+      cLng /= hull.length;
+
+      const padLat = 0.00055; // ~60m
+      const padLng = 0.00085; // ~60m at 49.4°N
+      if (hull.length === 2) {
+        const minLat = Math.min(hull[0][0], hull[1][0]) - padLat;
+        const maxLat = Math.max(hull[0][0], hull[1][0]) + padLat;
+        const minLng = Math.min(hull[0][1], hull[1][1]) - padLng;
+        const maxLng = Math.max(hull[0][1], hull[1][1]) + padLng;
+        return [[minLat, minLng], [minLat, maxLng], [maxLat, maxLng], [maxLat, minLng]];
+      }
+
+      return hull.map((p) => {
+        const dLat = p[0] - cLat;
+        const dLng = p[1] - cLng;
+        const dist = Math.hypot(dLat / padLat, dLng / padLng) || 1;
+        return [p[0] + (dLat / dist) * 0.9, p[1] + (dLng / dist) * 0.9];
+      });
+    }
+
+    function updateAccessMapZoneBoundary() {
+      if (!accessMapInstance || !accessMapZoneBoundaryLayer || !window.L) return null;
+      accessMapZoneBoundaryLayer.clearLayers();
+      if (accessMapSelectedZone === 'all') return null;
+
+      let hull = precomputedZoneBoundaries && Array.isArray(precomputedZoneBoundaries[String(accessMapSelectedZone)])
+        ? precomputedZoneBoundaries[String(accessMapSelectedZone)]
+        : null;
+
+      if (!hull || hull.length < 3) {
+        const zoneEntries = getZoneFilteredMapEntries();
+        const pts = [];
+        zoneEntries.forEach((item) => {
+          if (Array.isArray(item.addr.polygon) && item.addr.polygon.length >= 3) {
+            item.addr.polygon.forEach((p) => pts.push(p));
+          } else if (Number.isFinite(Number(item.addr.lat)) && Number.isFinite(Number(item.addr.lng))) {
+            pts.push([Number(item.addr.lat), Number(item.addr.lng)]);
+          }
+        });
+        hull = computePaddedZoneHull(pts);
+      }
+
+      if (!hull || hull.length < 3) return null;
+
+      const poly = window.L.polygon(hull, {
+        color: '#38bdf8',
+        weight: 2,
+        opacity: 0.85,
+        dashArray: '8 6',
+        fillColor: '#0ea5e9',
+        fillOpacity: 0.08,
+        interactive: false,
+        className: 'map-zone-boundary',
+      }).addTo(accessMapZoneBoundaryLayer);
+      return poly.getBounds();
+    }
+
+    function ensureLeafletLoaded() {
+      if (window.L && typeof window.L.map === 'function') {
+        return Promise.resolve(window.L);
+      }
+      if (leafletLoadPromise) return leafletLoadPromise;
+      leafletLoadPromise = new Promise((resolve, reject) => {
+        if (!document.getElementById('leaflet-css-cdn')) {
+          const link = document.createElement('link');
+          link.id = 'leaflet-css-cdn';
+          link.rel = 'stylesheet';
+          link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+          document.head.appendChild(link);
+        }
+        const script = document.createElement('script');
+        script.id = 'leaflet-js-cdn';
+        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        script.async = true;
+        script.onload = () => {
+          if (window.L) resolve(window.L);
+          else reject(new Error('Leaflet failed to initialize'));
+        };
+        script.onerror = () => {
+          leafletLoadPromise = null;
+          reject(new Error('Нет подключения для загрузки карты'));
+        };
+        document.head.appendChild(script);
+      });
+      return leafletLoadPromise;
+    }
+
+    function extractHouseNumberForMap(address) {
+      const str = String(address || '').trim();
+      if (!str) return '';
+      const match = str.match(/(\d+[а-яА-ЯіїєґІЇЄҐa-zA-Z]?(?:\s*\/\s*\d+[а-яА-ЯіїєґІЇЄҐa-zA-Z]?)?)\s*$/);
+      if (match) return match[1].replace(/\s+/g, '');
+      const anyNum = str.match(/\b(\d+[а-яА-ЯіїєґІЇЄҐa-zA-Z]?(?:\/\d+)?)\b/);
+      return anyNum ? anyNum[1] : '';
+    }
+
+    function getAddressMapStatus(addr) {
+      const tkdList = getDisplayTkdEntries(addr);
+      if (!tkdList.length) return { status: 'none', tkdItems: [] };
+      let hasMine = false;
+      let hasTaken = false;
+      let hasFree = false;
+      const tkdItems = [];
+      tkdList.forEach((entry) => {
+        const code = String(entry && entry.tkd ? entry.tkd : '').trim();
+        if (!code) return;
+        const bInfo = findBundleForTkdCode(code);
+        let stClass = 'none';
+        let holder = '';
+        if (bInfo && bInfo.bundleId) {
+          const st = state && state[bInfo.bundleId];
+          holder = st && st.personName ? String(st.personName).trim() : '';
+          if (!holder) {
+            stClass = 'free';
+            hasFree = true;
+          } else if (currentUser && holder === currentUser.name) {
+            stClass = 'mine';
+            hasMine = true;
+          } else {
+            stClass = 'taken';
+            hasTaken = true;
+          }
+        }
+        tkdItems.push({ code, stClass, holder, bundleId: bInfo ? bInfo.bundleId : '' });
+      });
+      if (hasMine) return { status: 'mine', tkdItems };
+      if (hasTaken) return { status: 'taken', tkdItems };
+      if (hasFree) return { status: 'free', tkdItems };
+      return { status: 'none', tkdItems };
+    }
+
+    function getMapMarkerStyle(status, hasAccess = true) {
+      if (!hasAccess) {
+        return {
+          color: '#94a3b8',
+          fillColor: '#64748b',
+          fillOpacity: 0.24,
+          radius: 5.5,
+          weight: 1.5,
+          dashArray: '2 2',
+        };
+      }
+      switch (status) {
+        case 'mine':
+          return { color: '#bae6fd', fillColor: '#38bdf8', fillOpacity: 0.95, radius: 8, weight: 2.2 };
+        case 'taken':
+          return { color: '#fed7aa', fillColor: '#fb923c', fillOpacity: 0.94, radius: 7.5, weight: 2.2 };
+        case 'free':
+          return { color: '#a7f3d0', fillColor: '#34d399', fillOpacity: 0.94, radius: 7.5, weight: 2.2 };
+        default:
+          return { color: '#e2e8f0', fillColor: '#cbd5e1', fillOpacity: 0.88, radius: 7, weight: 2 };
+      }
+    }
+
+    function buildAccessMapPopupHtml(zoneNum, addrIdx, addr, statusInfo, isTkdOnly = false) {
+      const displayAddr = formatDisplayAddress(addr && addr.address ? addr.address : '');
+      const accessHtml = isTkdOnly ? '' : buildAddressCardAccessHtml(addr);
+      const hasAccess = !isTkdOnly && hasRecordedAccess(addr);
+      const tkdHtml = statusInfo.tkdItems.length
+        ? `<div class="map-popup__tkds">${statusInfo.tkdItems.slice(0, 6).map((t) => {
+            const label = t.holder ? `${t.code} · ${t.holder.split(' ')[0]}` : t.code;
+            if (t.stClass === 'free' && t.bundleId) {
+              return `<button type="button" class="map-popup__tkd map-popup__tkd--free map-popup__tkd--action" data-map-take-bundle="${escapeHtml(t.bundleId)}" title="Взять связку">${escapeHtml(label)} · Взять</button>`;
+            }
+            if (t.stClass === 'mine' && t.bundleId) {
+              return `<button type="button" class="map-popup__tkd map-popup__tkd--mine map-popup__tkd--action" data-map-return-bundle="${escapeHtml(t.bundleId)}" title="Вернуть связку">${escapeHtml(label)} · Вернуть</button>`;
+            }
+            if (t.stClass === 'taken' && t.holder) {
+              const person = Array.isArray(people) ? people.find((p) => p.name === t.holder) : null;
+              const phone = person && person.phone ? String(person.phone).trim() : '';
+              if (phone) {
+                const telHref = phone.replace(/[^\d+]/g, '') || phone;
+                return `<a class="map-popup__tkd map-popup__tkd--taken map-popup__tkd--action" href="tel:${escapeHtml(telHref)}" title="Позвонить ${escapeHtml(t.holder)}">📞 ${escapeHtml(label)}</a>`;
+              }
+            }
+            return `<span class="map-popup__tkd map-popup__tkd--${t.stClass}">${escapeHtml(label)}</span>`;
+          }).join('')}</div>`
+        : '';
+      let primaryActionBtn = '';
+      if (isTkdOnly) {
+        primaryActionBtn = `<button type="button" class="map-popup__btn map-popup__btn--add" data-map-add-new-zone="${escapeHtml(String(zoneNum))}" data-map-add-new-addr="${escapeHtml(String(addr && addr.address ? addr.address : ''))}">+ Добавить доступ</button>`;
+      } else if (hasAccess) {
+        primaryActionBtn = `<button type="button" class="map-popup__btn map-popup__btn--primary" data-map-open-zone="${escapeHtml(String(zoneNum))}" data-map-open-idx="${escapeHtml(String(addrIdx))}">Схема дома</button>`;
+      } else {
+        primaryActionBtn = `<button type="button" class="map-popup__btn map-popup__btn--add" data-map-edit-zone="${escapeHtml(String(zoneNum))}" data-map-edit-idx="${escapeHtml(String(addrIdx))}">+ Добавить доступ</button>`;
+      }
+      const noAccessNote = isTkdOnly
+        ? '<div class="map-popup__no-access">Оборудование ТКД установлено · доступ ещё не записан</div>'
+        : '<div class="map-popup__no-access">Доступ пока не указан</div>';
+      return `
+        <div class="map-popup">
+          <div class="map-popup__head">
+            <span class="map-popup__street">${escapeHtml(displayAddr)}</span>
+            <span class="map-popup__zone">Зона ${escapeHtml(String(zoneNum))}</span>
+          </div>
+          ${accessHtml ? `<div class="map-popup__access">${accessHtml}</div>` : noAccessNote}
+          ${tkdHtml}
+          <div class="map-popup__actions">
+            ${primaryActionBtn}
+            <button type="button" class="map-popup__btn" data-map-route="${escapeHtml(String(addr && addr.address ? addr.address : ''))}">Маршрут</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBuildingPolygonStyle(kind) {
+      if (kind === 'mine') {
+        return {
+          color: '#7dd3fc',
+          fillColor: '#0ea5e9',
+          fillOpacity: 0.58,
+          weight: 2.4,
+          className: 'map-building-poly map-building-poly--mine',
+        };
+      }
+      if (kind === 'access') {
+        return {
+          color: '#6ee7b7',
+          fillColor: '#10b981',
+          fillOpacity: 0.55,
+          weight: 2.4,
+          className: 'map-building-poly map-building-poly--free',
+        };
+      }
+      return {
+        color: '#fde047',
+        fillColor: '#eab308',
+        fillOpacity: 0.46,
+        weight: 2.2,
+        className: 'map-building-poly map-building-poly--tkd-mode',
+      };
+    }
+
+    function addMarkerToAccessMap(zoneNum, addrIdx, addr, isTkdOnly = false) {
+      if (!accessMapInstance || !accessMapMarkersLayer || !window.L) return null;
+      const lat = Number(addr && addr.lat);
+      const lng = Number(addr && addr.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+      const entryKey = `${zoneNum}::${addr.address}`;
+      const existingLayer = activeMapLayersByKey.get(entryKey);
+      if (existingLayer) {
+        accessMapMarkersLayer.removeLayer(existingLayer);
+        activeMapLayersByKey.delete(entryKey);
+      }
+
+      const statusInfo = getAddressMapStatus(addr);
+      const hasAccess = !isTkdOnly && hasRecordedAccess(addr);
+      const isMine = statusInfo.status === 'mine';
+      const kind = resolveMapVisualKind(hasAccess, isMine);
+      const popupFactory = () => buildAccessMapPopupHtml(
+        zoneNum,
+        addrIdx,
+        addr,
+        getAddressMapStatus(addr),
+        isTkdOnly
+      );
+      const group = window.L.layerGroup();
+      let popupTarget = null;
+
+      if (Array.isArray(addr.polygon) && addr.polygon.length >= 3) {
+        const polyStyle = getBuildingPolygonStyle(kind);
+        const poly = window.L.polygon(addr.polygon, polyStyle);
+        poly.bindPopup(popupFactory, {
+          maxWidth: 280,
+          className: 'access-map-dark-popup',
+        });
+        poly.addTo(group);
+        popupTarget = poly;
+      } else {
+        const pinMod = kind === 'mine'
+          ? 'map-house-pin--mine'
+          : (kind === 'access' ? 'map-house-pin--free' : 'map-house-pin--tkd-mode');
+        const icon = window.L.divIcon({
+          className: 'map-house-pin-wrap',
+          html: `<div class="map-house-pin map-house-pin--compact ${pinMod}"></div>`,
+          iconSize: null,
+        });
+        const marker = window.L.marker([lat, lng], {
+          icon,
+          zIndexOffset: kind === 'mine' ? 320 : (kind === 'access' ? 220 : 120),
+        });
+        marker.bindPopup(popupFactory, {
+          maxWidth: 280,
+          className: 'access-map-dark-popup',
+        });
+        marker.addTo(group);
+        popupTarget = marker;
+      }
+
+      group.addTo(accessMapMarkersLayer);
+      activeMapLayersByKey.set(entryKey, group);
+      if (popupTarget) activePopupTargetsByKey.set(entryKey, popupTarget);
+      return group;
+    }
+
+    function getZoneFilteredMapEntries() {
+      const entries = [];
+      const tkdHouseByNorm = new Map();
+      const tkdHouseByCode = new Map();
+      if (Array.isArray(precomputedTkdHouses)) {
+        precomputedTkdHouses.forEach((h) => {
+          tkdHouseByNorm.set(`${String(h.zone)}::${normalizeMapAddrKey(h.address)}`, h);
+          if (Array.isArray(h.tkdEntries)) {
+            h.tkdEntries.forEach((t) => {
+              const code = String(t && t.tkd ? t.tkd : '').trim();
+              if (code) tkdHouseByCode.set(code, h);
+            });
+          }
+        });
+      }
+
+      const seenAccessKeys = new Set();
+      const seenTkdHouses = new Set();
+      const seenAccessCoords = [];
+      const zoneKeys = Object.keys(zoneAccessData || {}).sort((a, b) => Number(a) - Number(b));
+      zoneKeys.forEach((zKey) => {
+        if (accessMapSelectedZone !== 'all' && String(zKey) !== String(accessMapSelectedZone)) return;
+        const list = Array.isArray(zoneAccessData[zKey]) ? zoneAccessData[zKey] : [];
+        list.forEach((addr, idx) => {
+          if (!addr || !String(addr.address || '').trim()) return;
+          const normKey = `${String(zKey)}::${normalizeMapAddrKey(addr.address)}`;
+          seenAccessKeys.add(normKey);
+
+          let tkdMatch = tkdHouseByNorm.get(normKey) || null;
+          if (!tkdMatch) {
+            const addrTkds = getDisplayTkdEntries(addr);
+            for (let i = 0; i < addrTkds.length; i += 1) {
+              const code = String(addrTkds[i] && addrTkds[i].tkd ? addrTkds[i].tkd : '').trim();
+              if (code && tkdHouseByCode.has(code)) {
+                tkdMatch = tkdHouseByCode.get(code);
+                break;
+              }
+            }
+          }
+
+          if (tkdMatch) {
+            seenTkdHouses.add(tkdMatch);
+            if ((!Array.isArray(addr.tkdEntries) || !addr.tkdEntries.length) && Array.isArray(tkdMatch.tkdEntries)) {
+              addr.tkdEntries = tkdMatch.tkdEntries;
+            }
+            // Instant 0ms coordinates & cached polygon from tkd-houses.json if DB doesn't have them yet
+            if (!Number.isFinite(Number(addr.lat)) || !Number.isFinite(Number(addr.lng))) {
+              addr.lat = tkdMatch.lat;
+              addr.lng = tkdMatch.lng;
+            }
+            if ((!Array.isArray(addr.polygon) || addr.polygon.length < 3) && Array.isArray(tkdMatch.polygon) && tkdMatch.polygon.length >= 3) {
+              addr.polygon = tkdMatch.polygon;
+            }
+          }
+
+          const aLat = Number(addr.lat);
+          const aLng = Number(addr.lng);
+          const hasTkd = getDisplayTkdEntries(addr).length > 0 || Boolean(tkdMatch);
+          const entryObj = {
+            zoneNum: String(zKey),
+            addrIdx: idx,
+            addr,
+            hasAccess: true,
+            hasTkd,
+            isTkdOnly: false,
+          };
+          if (Number.isFinite(aLat) && Number.isFinite(aLng)) {
+            seenAccessCoords.push({ lat: aLat, lng: aLng, entryObj });
+          }
+          entries.push(entryObj);
+        });
+      });
+
+      if (Array.isArray(precomputedTkdHouses)) {
+        precomputedTkdHouses.forEach((h) => {
+          const zKey = String(h.zone);
+          if (accessMapSelectedZone !== 'all' && zKey !== String(accessMapSelectedZone)) return;
+          if (seenTkdHouses.has(h)) return;
+          const normKey = `${zKey}::${normalizeMapAddrKey(h.address)}`;
+          if (seenAccessKeys.has(normKey)) return;
+          const hLat = Number(h.lat);
+          const hLng = Number(h.lng);
+          if (Number.isFinite(hLat) && Number.isFinite(hLng)) {
+            const nearby = seenAccessCoords.find((c) => Math.abs(c.lat - hLat) < 0.00032 && Math.abs(c.lng - hLng) < 0.00048);
+            if (nearby) {
+              nearby.entryObj.hasTkd = true;
+              if ((!Array.isArray(nearby.entryObj.addr.tkdEntries) || !nearby.entryObj.addr.tkdEntries.length) && Array.isArray(h.tkdEntries)) {
+                nearby.entryObj.addr.tkdEntries = h.tkdEntries;
+              }
+              return;
+            }
+          }
+          entries.push({
+            zoneNum: zKey,
+            addrIdx: -1,
+            addr: h,
+            hasAccess: false,
+            hasTkd: true,
+            isTkdOnly: true,
+          });
+        });
+      }
+
+      return entries;
+    }
+
+    function getFilteredMapEntries() {
+      const zoneEntries = getZoneFilteredMapEntries();
+      const statusCounts = { free: 0, mine: 0, taken: 0, none: 0, tkd_only: 0 };
+      const layerCounts = { all: zoneEntries.length, access: 0, tkd: 0, my_keys: 0 };
+
+      const enriched = zoneEntries.map((e) => {
+        const stInfo = getAddressMapStatus(e.addr);
+        const st = (e.isTkdOnly && stInfo.status === 'none') ? 'tkd_only' : stInfo.status;
+        if (e.hasAccess) layerCounts.access += 1;
+        if (e.hasTkd) layerCounts.tkd += 1;
+        if (st === 'mine') layerCounts.my_keys += 1;
+        return { ...e, mapStatus: st };
+      });
+
+      if (accessMapLayerFilterEl) {
+        Object.keys(layerCounts).forEach((k) => {
+          const el = accessMapLayerFilterEl.querySelector(`[data-layer-count="${k}"]`);
+          if (el) el.textContent = String(layerCounts[k]);
+        });
+      }
+
+      let afterLayer = enriched;
+      if (accessMapLayerFilter === 'access') {
+        afterLayer = enriched.filter((e) => e.hasAccess);
+      } else if (accessMapLayerFilter === 'tkd') {
+        afterLayer = enriched.filter((e) => e.hasTkd);
+      } else if (accessMapLayerFilter === 'my_keys') {
+        afterLayer = enriched.filter((e) => e.mapStatus === 'mine');
+      }
+
+      afterLayer.forEach((e) => {
+        if (e.isTkdOnly) statusCounts.tkd_only += 1;
+        if (statusCounts[e.mapStatus] !== undefined && e.mapStatus !== 'tkd_only') statusCounts[e.mapStatus] += 1;
+      });
+
+      if (accessMapStatusFilterEl) {
+        accessMapStatusFilterEl.style.display = accessMapLayerFilter === 'tkd' ? 'none' : 'inline-flex';
+        Object.keys(statusCounts).forEach((k) => {
+          const el = accessMapStatusFilterEl.querySelector(`[data-status-count="${k}"]`);
+          if (el) el.textContent = String(statusCounts[k]);
+        });
+      }
+
+      if (btnAccessMapMyRoute) {
+        const showRouteBtn = accessMapLayerFilter === 'my_keys' && afterLayer.length > 0;
+        btnAccessMapMyRoute.style.display = showRouteBtn ? 'inline-flex' : 'none';
+      }
+
+      return afterLayer;
+    }
+
+    function updateAccessMapStats(mappedCount, totalCount, isGeocoding = false) {
+      if (!accessMapStatsEl) return;
+      if (!totalCount) {
+        accessMapStatsEl.textContent = '0 адресов';
+        return;
+      }
+      accessMapStatsEl.textContent = isGeocoding
+        ? `${mappedCount} / ${totalCount} · поиск…`
+        : `${mappedCount} / ${totalCount}`;
+    }
+
+    function renderAccessMapZoneChips() {
+      if (!accessMapZonesEl) return;
+      const zoneKeys = Object.keys(zoneAccessData || {})
+        .filter((k) => Array.isArray(zoneAccessData[k]) && zoneAccessData[k].length > 0)
+        .sort((a, b) => Number(a) - Number(b));
+      const chips = [
+        `<button type="button" class="access-map-zone-chip ${accessMapSelectedZone === 'all' ? 'active' : ''}" data-map-zone="all">Все</button>`,
+        ...zoneKeys.map((z) => `<button type="button" class="access-map-zone-chip ${String(accessMapSelectedZone) === String(z) ? 'active' : ''}" data-map-zone="${escapeHtml(z)}" title="Зона ${escapeHtml(z)}">${escapeHtml(z)}</button>`),
+      ];
+      accessMapZonesEl.innerHTML = chips.join('');
+    }
+
+    async function renderAccessMapMarkers(preserveView = false) {
+      if (!accessMapInstance || !accessMapMarkersLayer || !window.L) return;
+      const runId = ++accessMapGeocodeRunId;
+      accessMapMarkersLayer.clearLayers();
+      activeMapLayersByKey.clear();
+      activePopupTargetsByKey.clear();
+      if (!preserveView) accessMapUserInteracted = false;
+
+      const entries = getFilteredMapEntries();
+      const missing = [];
+      const boundsPoints = [];
+      let mappedCount = 0;
+
+      const mapBounds = accessMapInstance ? accessMapInstance.getBounds() : null;
+      const missingVisible = [];
+      const missingOther = [];
+
+      entries.forEach((item) => {
+        const lat = Number(item.addr.lat);
+        const lng = Number(item.addr.lng);
+        const hasPoly = Array.isArray(item.addr.polygon) && item.addr.polygon.length >= 3;
+        const entryKey = `${item.zoneNum}::${item.addr.address}`;
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          addMarkerToAccessMap(item.zoneNum, item.addrIdx, item.addr, item.isTkdOnly);
+          boundsPoints.push([lat, lng]);
+          mappedCount += 1;
+          if (!hasPoly && !checkedNoPolygonKeys.has(entryKey) && !failedGeocodeKeys.has(entryKey)) {
+            const targetObj = { ...item, upgradePolygonOnly: true };
+            if (mapBounds && mapBounds.contains([lat, lng])) {
+              missingVisible.push(targetObj);
+            } else if (!item.isTkdOnly || accessMapSelectedZone !== 'all' || accessMapLayerFilter === 'my_keys') {
+              missingOther.push(targetObj);
+            }
+          }
+        } else if (!item.isTkdOnly && !failedGeocodeKeys.has(entryKey)) {
+          missingOther.push({ ...item, upgradePolygonOnly: false });
+        }
+      });
+
+      missing.push(...missingVisible, ...missingOther);
+
+      updateAccessMapStats(mappedCount, entries.length, missing.length > 0 && navigator.onLine);
+      const zoneBounds = updateAccessMapZoneBoundary();
+
+      if (!preserveView) {
+        if (accessMapLayerFilter === 'my_keys' && boundsPoints.length > 0) {
+          try {
+            accessMapInstance.fitBounds(boundsPoints, { padding: [44, 44], maxZoom: 16 });
+          } catch (_) {}
+        } else if (accessMapSelectedZone !== 'all') {
+          if (zoneBounds) {
+            try {
+              accessMapInstance.fitBounds(zoneBounds, { padding: [28, 28], maxZoom: 16 });
+            } catch (_) {}
+          } else if (boundsPoints.length > 0) {
+            try {
+              accessMapInstance.fitBounds(boundsPoints, { padding: [36, 36], maxZoom: 17 });
+            } catch (_) {}
+          }
+        } else {
+          accessMapInstance.setView(CHERKASY_CENTER, 13);
+        }
+      }
+      syncAccessMapZoomClass();
+      sync3DMapData(!preserveView);
+
+      if (!missing.length || !navigator.onLine || !authToken) return;
+
+      // Progressive background geocoding (Nominatim rate-limit friendly: ~1.1s between requests)
+      // Coordinates and building polygons are permanently saved in PostgreSQL so each house is fetched once ever.
+      const queue = missing;
+      let savedAny = false;
+      const hadInitialBounds = Boolean(zoneBounds || boundsPoints.length > 0);
+
+      for (let i = 0; i < queue.length; i += 1) {
+        if (runId !== accessMapGeocodeRunId) return;
+        if (!accessMapModal || accessMapModal.style.display === 'none') return;
+        const item = queue[i];
+        const entryKey = `${item.zoneNum}::${item.addr.address}`;
+        try {
+          const res = await fetch(API_BASE + '/api/zone-access/geocode', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + authToken,
+            },
+            body: JSON.stringify({
+              zoneNum: item.zoneNum,
+              zone: item.zoneNum,
+              address: item.addr.address,
+              persist: !item.isTkdOnly,
+            }),
+          });
+          if (runId !== accessMapGeocodeRunId) return;
+          if (res.ok) {
+            const data = await res.json();
+            if (data && (data.ok || data.found) && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
+              item.addr.lat = Number(data.lat);
+              item.addr.lng = Number(data.lng);
+              if (Array.isArray(data.polygon) && data.polygon.length >= 3) {
+                item.addr.polygon = data.polygon;
+                if (item.isTkdOnly) {
+                  tkdPolygonCache[entryKey] = data.polygon;
+                  try { localStorage.setItem('tkdHousePolygonsV1', JSON.stringify(tkdPolygonCache)); } catch (_) {}
+                }
+              } else {
+                checkedNoPolygonKeys.add(entryKey);
+              }
+              addMarkerToAccessMap(item.zoneNum, item.addrIdx, item.addr, item.isTkdOnly);
+              const updatedBounds = updateAccessMapZoneBoundary();
+              sync3DMapData(false);
+              if (!item.upgradePolygonOnly) {
+                mappedCount += 1;
+              }
+              if (!hadInitialBounds && !accessMapUserInteracted && accessMapSelectedZone !== 'all' && mappedCount <= 3) {
+                if (updatedBounds) {
+                  try { accessMapInstance.fitBounds(updatedBounds, { padding: [36, 36], maxZoom: 16 }); } catch (_) {}
+                } else {
+                  accessMapInstance.flyTo([item.addr.lat, item.addr.lng], 15, { duration: 0.5 });
+                }
+              }
+              savedAny = true;
+            } else {
+              failedGeocodeKeys.add(entryKey);
+            }
+          }
+        } catch (_) {
+          break;
+        }
+        updateAccessMapStats(mappedCount, entries.length, i < queue.length - 1);
+        if (i < queue.length - 1) {
+          await new Promise((r) => setTimeout(r, 1100));
+        }
+      }
+
+      if (savedAny) {
+        try {
+          localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
+        } catch (_) {}
+      }
+      if (runId === accessMapGeocodeRunId) {
+        updateAccessMapStats(mappedCount, entries.length, false);
+      }
+    }
+
+    async function openAccessMapModal() {
+      if (!accessMapModal || !accessMapCanvasEl) return;
+      accessMapModal.style.display = 'flex';
+      renderAccessMapZoneChips();
+      if (accessMapLoadingEl) {
+        accessMapLoadingEl.textContent = 'Загрузка карты…';
+        accessMapLoadingEl.style.display = 'flex';
+      }
+
+      try {
+        const [L] = await Promise.all([ensureLeafletLoaded(), ensureZoneBoundariesLoaded(), ensureTkdHousesLoaded()]);
+        if (!accessMapInstance) {
+          accessMapInstance = L.map(accessMapCanvasEl, {
+            center: CHERKASY_CENTER,
+            zoom: 13,
+            zoomControl: true,
+          });
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap',
+            maxZoom: 19,
+          }).addTo(accessMapInstance);
+          accessMapZoneBoundaryLayer = L.layerGroup().addTo(accessMapInstance);
+          accessMapMarkersLayer = L.layerGroup().addTo(accessMapInstance);
+          accessMapInstance.on('zoomend', syncAccessMapZoomClass);
+          accessMapInstance.on('dragstart', () => { accessMapUserInteracted = true; });
+          let mapMoveContourTimer = null;
+          accessMapInstance.on('moveend', () => {
+            if (mapMoveContourTimer) clearTimeout(mapMoveContourTimer);
+            mapMoveContourTimer = setTimeout(() => {
+              if (!accessMapModal || accessMapModal.style.display === 'none') return;
+              if (accessMapInstance && accessMapInstance.getZoom() >= 14) {
+                renderAccessMapMarkers(true);
+              }
+            }, 450);
+          });
+        }
+        if (accessMapLoadingEl) accessMapLoadingEl.style.display = 'none';
+        setTimeout(() => {
+          if (accessMapInstance) accessMapInstance.invalidateSize();
+        }, 80);
+        renderAccessMapMarkers();
+      } catch (err) {
+        if (accessMapLoadingEl) {
+          accessMapLoadingEl.textContent = navigator.onLine
+            ? 'Не удалось загрузить карту'
+            : 'Карта требует подключения к интернету';
+        }
+      }
+    }
+
+    function closeAccessMapModal() {
+      accessMapGeocodeRunId += 1;
+      if (accessMapModal) accessMapModal.style.display = 'none';
+    }
+
+    window.syncNewAccessAddressToMap = async (zoneNum, addrObj) => {
+      if (!addrObj || !addrObj.address) return;
+      const zKey = String(zoneNum || '').trim();
+      const entryKey = `${zKey}::${addrObj.address}`;
+      failedGeocodeKeys.delete(entryKey);
+      checkedNoPolygonKeys.delete(entryKey);
+
+      // Immediately refresh map if already open/initialized
+      if (accessMapInstance) {
+        renderAccessMapMarkers(true);
+      }
+
+      // If no polygon yet, geocode in background and persist to DB so it lights up green immediately
+      if ((!Array.isArray(addrObj.polygon) || addrObj.polygon.length < 3) && navigator.onLine && authToken) {
+        try {
+          const res = await fetch(API_BASE + '/api/zone-access/geocode', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + authToken,
+            },
+            body: JSON.stringify({
+              zoneNum: zKey,
+              zone: zKey,
+              address: addrObj.address,
+              persist: true,
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && (data.ok || data.found) && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
+              addrObj.lat = Number(data.lat);
+              addrObj.lng = Number(data.lng);
+              if (Array.isArray(data.polygon) && data.polygon.length >= 3) {
+                addrObj.polygon = data.polygon;
+              }
+              try {
+                localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
+              } catch (_) {}
+              if (accessMapInstance) {
+                renderAccessMapMarkers(true);
+              }
+            }
+          }
+        } catch (_) {}
+      }
+    };
+
+    if (btnOpenAccessMap) {
+      btnOpenAccessMap.addEventListener('click', () => {
+        openAccessMapModal();
+      });
+    }
+
+    if (btnCloseAccessMap) {
+      btnCloseAccessMap.addEventListener('click', closeAccessMapModal);
+    }
+
+    if (accessMapModal) {
+      accessMapModal.addEventListener('click', (e) => {
+        if (e.target === accessMapModal) {
+          closeAccessMapModal();
+          return;
+        }
+        const openBtn = e.target.closest('[data-map-open-zone]');
+        if (openBtn) {
+          const zNum = parseInt(openBtn.dataset.mapOpenZone, 10);
+          const aIdx = parseInt(openBtn.dataset.mapOpenIdx, 10);
+          closeAccessMapModal();
+          if (Number.isFinite(zNum)) {
+            currentZoneNum = zNum;
+            showZoneAccessView();
+            if (Number.isFinite(aIdx)) {
+              requestAnimationFrame(() => {
+                const targetCard = document.querySelector(`#zone-addresses .address-card[data-idx="${aIdx}"]`);
+                if (targetCard) {
+                  targetCard.classList.add('expanded');
+                  targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  scrollHouseSchemaToFirstTkd(targetCard);
+                }
+              });
+            }
+          }
+          return;
+        }
+        const editBtn = e.target.closest('[data-map-edit-zone]');
+        if (editBtn) {
+          const zNum = parseInt(editBtn.dataset.mapEditZone, 10);
+          const aIdx = parseInt(editBtn.dataset.mapEditIdx, 10);
+          closeAccessMapModal();
+          if (Number.isFinite(zNum) && Number.isFinite(aIdx)) {
+            currentZoneNum = zNum;
+            showZoneAccessView();
+            requestAnimationFrame(() => {
+              showZoneAccessEdit(false, aIdx);
+            });
+          }
+          return;
+        }
+        const addNewBtn = e.target.closest('[data-map-add-new-zone]');
+        if (addNewBtn) {
+          const zNum = String(addNewBtn.dataset.mapAddNewZone || '').trim();
+          const addrText = String(addNewBtn.dataset.mapAddNewAddr || '').trim();
+          closeAccessMapModal();
+          const btnGlobalAdd = document.getElementById('btn-add-address-all-zones');
+          if (btnGlobalAdd) btnGlobalAdd.click();
+          setTimeout(() => {
+            const zoneSel = document.getElementById('modal-add-zone');
+            const addrInp = document.getElementById('modal-add-address');
+            if (zoneSel && zNum) {
+              zoneSel.value = zNum;
+              zoneSel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (addrInp && addrText) {
+              addrInp.value = addrText;
+              addrInp.dispatchEvent(new Event('input', { bubbles: true }));
+              const codeInp = document.getElementById('modal-add-code');
+              if (codeInp) codeInp.focus();
+            }
+          }, 60);
+          return;
+        }
+        const routeBtn = e.target.closest('[data-map-route]');
+        if (routeBtn) {
+          const addrText = routeBtn.dataset.mapRoute || '';
+          if (addrText) openAddressMap(addrText);
+          return;
+        }
+        const multiPhoneBtn = e.target.closest('.address-card__access-item--multi-phone');
+        if (multiPhoneBtn) {
+          try {
+            const phones = JSON.parse(multiPhoneBtn.dataset.phones || '[]');
+            openPhonePickerModal(multiPhoneBtn.dataset.raw || '', phones);
+          } catch (_) {}
+          return;
+        }
+        const codeBtn = e.target.closest('.address-card__access-item--code');
+        if (codeBtn) {
+          const codeVal = codeBtn.dataset.code || '';
+          if (codeVal && navigator.clipboard) {
+            navigator.clipboard.writeText(codeVal).then(() => {
+              showToast('Скопировано: ' + codeVal, 'success');
+            }).catch(() => {});
+          }
+          return;
+        }
+        const takeBundleBtn = e.target.closest('[data-map-take-bundle]');
+        if (takeBundleBtn && currentUser && authToken) {
+          const bundleId = takeBundleBtn.dataset.mapTakeBundle;
+          if (!bundleId) return;
+          takeBundleBtn.disabled = true;
+          fetch(API_BASE + '/api/take', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+            body: JSON.stringify({ personName: currentUser.name, bundleIds: [bundleId] }),
+          }).then((r) => r.json()).then(async (res) => {
+            if (res && res.ok) {
+              showToast('Связка взята', 'success');
+              await load();
+              renderAccessMapMarkers(true);
+            } else {
+              takeBundleBtn.disabled = false;
+              showToast((res && res.error) || 'Не удалось взять связку', 'error');
+            }
+          }).catch(() => { takeBundleBtn.disabled = false; });
+          return;
+        }
+        const returnBundleBtn = e.target.closest('[data-map-return-bundle]');
+        if (returnBundleBtn && currentUser && authToken) {
+          const bundleId = returnBundleBtn.dataset.mapReturnBundle;
+          if (!bundleId) return;
+          returnBundleBtn.disabled = true;
+          fetch(API_BASE + '/api/return', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+            body: JSON.stringify({ personName: currentUser.name, bundleIds: [bundleId] }),
+          }).then((r) => r.json()).then(async (res) => {
+            if (res && res.ok) {
+              showToast('Связка возвращена', 'success');
+              await load();
+              renderAccessMapMarkers(true);
+            } else {
+              returnBundleBtn.disabled = false;
+              showToast((res && res.error) || 'Не удалось вернуть связку', 'error');
+            }
+          }).catch(() => { returnBundleBtn.disabled = false; });
+        }
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && accessMapModal && accessMapModal.style.display !== 'none') {
+        closeAccessMapModal();
+      }
+    });
+
+    if (btnAccessMapMyRoute) {
+      btnAccessMapMyRoute.addEventListener('click', () => {
+        const entries = getFilteredMapEntries().filter(
+          (e) => Number.isFinite(Number(e.addr.lat)) && Number.isFinite(Number(e.addr.lng))
+        );
+        if (!entries.length) {
+          showToast('Нет домов с координатами для маршрута', 'info');
+          return;
+        }
+        // Order stops by nearest-neighbor starting from user GPS (if available) or first house
+        const remaining = entries.map((e) => ({
+          lat: Number(e.addr.lat),
+          lng: Number(e.addr.lng),
+        }));
+        const ordered = [];
+        let curr = accessMapUserCoords || remaining.shift();
+        if (!accessMapUserCoords) ordered.push(curr);
+        while (remaining.length && ordered.length < 10) {
+          let bestIdx = 0;
+          let bestD = Infinity;
+          for (let i = 0; i < remaining.length; i += 1) {
+            const d = Math.hypot(remaining[i].lat - curr.lat, remaining[i].lng - curr.lng);
+            if (d < bestD) {
+              bestD = d;
+              bestIdx = i;
+            }
+          }
+          curr = remaining.splice(bestIdx, 1)[0];
+          ordered.push(curr);
+        }
+        const parts = [];
+        if (accessMapUserCoords) {
+          parts.push(`${accessMapUserCoords.lat},${accessMapUserCoords.lng}`);
+        }
+        ordered.forEach((p) => parts.push(`${p.lat},${p.lng}`));
+        const url = 'https://www.google.com/maps/dir/' + parts.join('/');
+        window.open(url, '_blank', 'noopener');
+      });
+    }
+
+    if (btnAccessMap3D) {
+      btnAccessMap3D.addEventListener('click', () => {
+        if (accessMapIs3D) disable3DMapMode();
+        else enable3DMapMode();
+      });
+    }
+
+    if (btnAccessMapFullscreen && accessMapModal) {
+      btnAccessMapFullscreen.addEventListener('click', () => {
+        const dialog = accessMapModal.querySelector('.access-map-modal');
+        if (!dialog) return;
+        const isFs = dialog.classList.toggle('access-map-modal--fullscreen');
+        const expIcon = btnAccessMapFullscreen.querySelector('.icon-fs-expand');
+        const colIcon = btnAccessMapFullscreen.querySelector('.icon-fs-collapse');
+        if (expIcon) expIcon.style.display = isFs ? 'none' : '';
+        if (colIcon) colIcon.style.display = isFs ? '' : 'none';
+        setTimeout(() => {
+          if (accessMapInstance) accessMapInstance.invalidateSize();
+          if (accessMap3DInstance) accessMap3DInstance.resize();
+        }, 80);
+      });
+    }
+
+    async function flyToMapSearchItem(zoneNum, addrIdx, tkdRawAddr = '') {
+      let addr = null;
+      let isTkdOnly = false;
+      if (addrIdx >= 0) {
+        const list = Array.isArray(zoneAccessData[zoneNum]) ? zoneAccessData[zoneNum] : [];
+        addr = list[addrIdx];
+      } else if (tkdRawAddr && Array.isArray(precomputedTkdHouses)) {
+        addr = precomputedTkdHouses.find((h) => String(h.zone) === String(zoneNum) && h.address === tkdRawAddr);
+        isTkdOnly = true;
+      }
+      if (!addr || !accessMapInstance) return;
+      if (accessMapSearchResults) accessMapSearchResults.style.display = 'none';
+
+      if (accessMapSelectedZone !== 'all' && String(accessMapSelectedZone) !== String(zoneNum)) {
+        accessMapSelectedZone = String(zoneNum);
+        renderAccessMapZoneChips();
+        renderAccessMapMarkers(true);
+      }
+
+      if (!Number.isFinite(Number(addr.lat)) || !Number.isFinite(Number(addr.lng))) {
+        try {
+          const res = await fetch(API_BASE + '/api/zone-access/geocode', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+            body: JSON.stringify({ zoneNum, zone: zoneNum, address: addr.address, persist: !isTkdOnly }),
+          });
+          const data = await res.json();
+          if (data && (data.ok || data.found) && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
+            addr.lat = Number(data.lat);
+            addr.lng = Number(data.lng);
+            if (Array.isArray(data.polygon) && data.polygon.length >= 3) addr.polygon = data.polygon;
+            addMarkerToAccessMap(zoneNum, addrIdx, addr, isTkdOnly);
+          } else {
+            showToast('Адрес не найден на карте', 'info');
+            return;
+          }
+        } catch (_) {
+          showToast('Не удалось найти адрес', 'info');
+          return;
+        }
+      }
+
+      const entryKey = `${zoneNum}::${addr.address}`;
+      if (!activePopupTargetsByKey.has(entryKey)) {
+        addMarkerToAccessMap(zoneNum, addrIdx, addr, isTkdOnly);
+      }
+      if (accessMapIs3D && accessMap3DInstance && accessMap3DReady) {
+        sync3DMapData(false);
+        accessMap3DInstance.flyTo({
+          center: [Number(addr.lng), Number(addr.lat)],
+          zoom: 17,
+          pitch: 58,
+          duration: 700,
+        });
+        setTimeout(() => {
+          if (!window.maplibregl) return;
+          if (accessMap3DPopup) accessMap3DPopup.remove();
+          accessMap3DPopup = new window.maplibregl.Popup({ maxWidth: '280px', offset: 12 })
+            .setLngLat([Number(addr.lng), Number(addr.lat)])
+            .setHTML(buildAccessMapPopupHtml(zoneNum, addrIdx, addr, getAddressMapStatus(addr), isTkdOnly))
+            .addTo(accessMap3DInstance);
+        }, 720);
+      } else {
+        accessMapInstance.flyTo([Number(addr.lat), Number(addr.lng)], 17, { duration: 0.65 });
+        setTimeout(() => {
+          const target = activePopupTargetsByKey.get(entryKey);
+          if (target && typeof target.openPopup === 'function') {
+            target.openPopup();
+          }
+        }, 680);
+      }
+    }
+
+    if (accessMapSearchInput && accessMapSearchResults) {
+      const renderMapSearchDropdown = () => {
+        const q = String(accessMapSearchInput.value || '').trim().toLowerCase();
+        if (accessMapSearchClear) accessMapSearchClear.style.display = q ? '' : 'none';
+        if (q.length < 2) {
+          accessMapSearchResults.style.display = 'none';
+          accessMapSearchResults.innerHTML = '';
+          return;
+        }
+        const matches = [];
+        const seen = new Set();
+        Object.keys(zoneAccessData || {}).sort((a, b) => Number(a) - Number(b)).forEach((zKey) => {
+          const list = Array.isArray(zoneAccessData[zKey]) ? zoneAccessData[zKey] : [];
+          list.forEach((addr, idx) => {
+            if (!addr || !addr.address) return;
+            const hay = (addr.address + ' ' + getDisplayTkdEntries(addr).map((t) => t.tkd || '').join(' ')).toLowerCase();
+            if (hay.includes(q)) {
+              seen.add(`${zKey}::${normalizeMapAddrKey(addr.address)}`);
+              matches.push({ zoneNum: zKey, addrIdx: idx, addr, isTkdOnly: false });
+            }
+          });
+        });
+        if (Array.isArray(precomputedTkdHouses)) {
+          precomputedTkdHouses.forEach((h) => {
+            const zKey = String(h.zone);
+            const normKey = `${zKey}::${normalizeMapAddrKey(h.address)}`;
+            if (seen.has(normKey)) return;
+            const tkdStr = Array.isArray(h.tkdEntries) ? h.tkdEntries.map((t) => t.tkd || '').join(' ') : '';
+            const hay = `${h.address} ${tkdStr}`.toLowerCase();
+            if (hay.includes(q)) {
+              seen.add(normKey);
+              matches.push({ zoneNum: zKey, addrIdx: -1, addr: h, isTkdOnly: true });
+            }
+          });
+        }
+        if (!matches.length) {
+          accessMapSearchResults.innerHTML = '<div class="access-map-search-item" style="color:#64748b;cursor:default;">Ничего не найдено</div>';
+          accessMapSearchResults.style.display = 'block';
+          return;
+        }
+        accessMapSearchResults.innerHTML = matches.slice(0, 14).map((m) => `
+          <button type="button" class="access-map-search-item" data-search-zone="${escapeHtml(String(m.zoneNum))}" data-search-idx="${escapeHtml(String(m.addrIdx))}" data-search-tkd-addr="${m.isTkdOnly ? escapeHtml(String(m.addr.address)) : ''}">
+            <span>${escapeHtml(formatDisplayAddress(m.addr.address))}</span>
+            <span class="access-map-search-item__zone">Зона ${escapeHtml(String(m.zoneNum))}${m.isTkdOnly ? ' · ТКД' : ''}</span>
+          </button>
+        `).join('');
+        accessMapSearchResults.style.display = 'block';
+      };
+
+      accessMapSearchInput.addEventListener('input', renderMapSearchDropdown);
+      accessMapSearchInput.addEventListener('focus', renderMapSearchDropdown);
+      if (accessMapSearchClear) {
+        accessMapSearchClear.addEventListener('click', () => {
+          accessMapSearchInput.value = '';
+          accessMapSearchClear.style.display = 'none';
+          accessMapSearchResults.style.display = 'none';
+          accessMapSearchInput.focus();
+        });
+      }
+      accessMapSearchResults.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-search-zone]');
+        if (!item) return;
+        const z = item.dataset.searchZone;
+        const idx = parseInt(item.dataset.searchIdx, 10);
+        const tkdAddr = item.dataset.searchTkdAddr || '';
+        if (z && Number.isFinite(idx)) {
+          flyToMapSearchItem(z, idx, tkdAddr);
+        }
+      });
+    }
+
+    if (accessMapLayerFilterEl) {
+      accessMapLayerFilterEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('.map-layer-btn');
+        if (!btn) return;
+        const nextLayer = btn.dataset.layerFilter || 'all';
+        accessMapLayerFilter = nextLayer;
+        // Reset conflicting status filter when switching layer mode
+        accessMapStatusFilter = 'all';
+        accessMapLayerFilterEl.querySelectorAll('.map-layer-btn').forEach((el) => {
+          el.classList.toggle('active', el.dataset.layerFilter === accessMapLayerFilter);
+        });
+        if (accessMapStatusFilterEl) {
+          accessMapStatusFilterEl.querySelectorAll('.map-legend-item--btn').forEach((el) => {
+            el.classList.remove('active');
+          });
+        }
+        renderAccessMapMarkers();
+      });
+    }
+
+    if (accessMapStatusFilterEl) {
+      accessMapStatusFilterEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('.map-legend-item--btn');
+        if (!btn) return;
+        const clicked = btn.dataset.statusFilter || 'all';
+        accessMapStatusFilter = accessMapStatusFilter === clicked ? 'all' : clicked;
+        // If user clicked a status while in 'my_keys', switch layer back to 'all' so filter actually works
+        if (accessMapLayerFilter === 'my_keys' && accessMapStatusFilter !== 'all' && accessMapStatusFilter !== 'mine') {
+          accessMapLayerFilter = 'all';
+          if (accessMapLayerFilterEl) {
+            accessMapLayerFilterEl.querySelectorAll('.map-layer-btn').forEach((el) => {
+              el.classList.toggle('active', el.dataset.layerFilter === 'all');
+            });
+          }
+        }
+        accessMapStatusFilterEl.querySelectorAll('.map-legend-item--btn').forEach((el) => {
+          el.classList.toggle('active', el.dataset.statusFilter === accessMapStatusFilter);
+        });
+        renderAccessMapMarkers();
+      });
+    }
+
+    if (accessMapZonesEl) {
+      accessMapZonesEl.addEventListener('click', (e) => {
+        const chip = e.target.closest('.access-map-zone-chip');
+        if (!chip) return;
+        const zoneVal = chip.dataset.mapZone || 'all';
+        if (zoneVal === accessMapSelectedZone) return;
+        accessMapSelectedZone = zoneVal;
+        renderAccessMapZoneChips();
+        renderAccessMapMarkers();
+      });
+    }
+
+    if (btnAccessMapGps) {
+      btnAccessMapGps.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          showToast('Геолокация не поддерживается на этом устройстве', 'info');
+          return;
+        }
+        btnAccessMapGps.classList.add('is-locating');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            btnAccessMapGps.classList.remove('is-locating');
+            if (!accessMapInstance || !window.L) return;
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            accessMapUserCoords = { lat, lng };
+            if (accessMapUserMarker) {
+              accessMapUserMarker.setLatLng([lat, lng]);
+            } else {
+              const userIcon = window.L.divIcon({
+                className: 'map-user-location-wrap',
+                html: '<div class="map-user-location-pin"></div>',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8],
+              });
+              accessMapUserMarker = window.L.marker([lat, lng], { icon: userIcon, zIndexOffset: 1000 })
+                .addTo(accessMapInstance)
+                .bindPopup('<div class="map-popup"><span class="map-popup__street">Вы здесь</span></div>');
+            }
+            accessMapInstance.flyTo([lat, lng], 16, { duration: 0.7 });
+            if (accessMapIs3D && accessMap3DInstance && window.maplibregl) {
+              if (accessMap3DUserMarker) {
+                accessMap3DUserMarker.setLngLat([lng, lat]);
+              } else {
+                const el = document.createElement('div');
+                el.className = 'map-user-location-pin';
+                accessMap3DUserMarker = new window.maplibregl.Marker({ element: el })
+                  .setLngLat([lng, lat])
+                  .addTo(accessMap3DInstance);
+              }
+              accessMap3DInstance.flyTo({ center: [lng, lat], zoom: 16.5, pitch: 56, duration: 700 });
+            }
+          },
+          () => {
+            btnAccessMapGps.classList.remove('is-locating');
+            showToast('Не удалось определить местоположение', 'info');
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
       });
     }
     // Mobile fix: first tap on input inside fixed overlay often doesn't

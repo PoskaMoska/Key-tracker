@@ -75,8 +75,10 @@ class ZoneAccess {
     const safeEntry = entry && typeof entry === 'object' ? entry : {};
     const tkdEntries = Array.isArray(safeEntry.tkdEntries) ? safeEntry.tkdEntries : [];
     const notes = Array.isArray(safeEntry.notes) ? safeEntry.notes : [];
+    const lat = Number(safeEntry.lat);
+    const lng = Number(safeEntry.lng);
 
-    return {
+    const normalized = {
       address: String(safeEntry.address || '').trim(),
       code: String(safeEntry.code || '').trim(),
       notes: notes
@@ -89,6 +91,35 @@ class ZoneAccess {
       })),
       audit: this.normalizeAudit(safeEntry.audit)
     };
+
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+      normalized.lat = lat;
+      normalized.lng = lng;
+    }
+
+    if (Array.isArray(safeEntry.polygon) && safeEntry.polygon.length >= 3 && safeEntry.polygon.length <= 200) {
+      const cleanPoly = [];
+      let validPoly = true;
+      for (let i = 0; i < safeEntry.polygon.length; i += 1) {
+        const pair = safeEntry.polygon[i];
+        if (!Array.isArray(pair) || pair.length < 2) {
+          validPoly = false;
+          break;
+        }
+        const pLat = Number(pair[0]);
+        const pLng = Number(pair[1]);
+        if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) {
+          validPoly = false;
+          break;
+        }
+        cleanPoly.push([Math.round(pLat * 1e6) / 1e6, Math.round(pLng * 1e6) / 1e6]);
+      }
+      if (validPoly && cleanPoly.length >= 3) {
+        normalized.polygon = cleanPoly;
+      }
+    }
+
+    return normalized;
   }
 
   normalizeAudit(audit) {

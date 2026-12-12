@@ -1,9 +1,95 @@
-self.addEventListener('install', () => {
-  self.skipWaiting();
+const SHELL_CACHE = 'key-tracker-shell-v3';
+const API_CACHE = 'key-tracker-api-v1';
+
+const SHELL_ASSETS = [
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/styles.css',
+  '/app.js',
+  '/js/voice/text-cleaner.js',
+  '/js/voice/fuzzy-matcher.js',
+  '/js/voice/number-parser.js',
+  '/js/voice/voice-input.js',
+  '/js/zone-access/search.js',
+];
+
+const CACHEABLE_API_PATHS = [
+  '/api/whoami',
+  '/api/zone-access/full',
+  '/api/zone-access',
+  '/api/zones',
+  '/api/state',
+  '/api/people',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(SHELL_CACHE)
+      .then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(clients.claim());
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys
+          .filter((k) => k !== SHELL_CACHE && k !== API_CACHE)
+          .map((k) => caches.delete(k))
+      ))
+      .then(() => clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (!req || req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.pathname === '/api/events') return; // Never intercept SSE stream
+
+  // Read-only APIs: Network-first with offline cache fallback
+  if (url.origin === self.location.origin && CACHEABLE_API_PATHS.includes(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(API_CACHE).then((cache) => cache.put(url.pathname, clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.open(API_CACHE).then((cache) => cache.match(url.pathname))
+          .then((cached) => cached || new Response(JSON.stringify({ offline: true }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          }))
+        )
+    );
+    return;
+  }
+
+  // Same-origin static assets & HTML navigation: Network-first with cache fallback
+  if (url.origin === self.location.origin && !url.pathname.startsWith('/api/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true })
+          .then((cached) => cached || (req.mode === 'navigate' ? caches.match('/index.html') : undefined))
+        )
+    );
+  }
 });
 
 function getDeviceLang() {

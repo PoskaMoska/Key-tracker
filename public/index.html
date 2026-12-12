@@ -5,8 +5,8 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
-  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png?v=2" />
+  <link rel="manifest" href="/manifest.json?v=2" />
   <meta name="theme-color" content="#0b1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,7 +14,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Учет ключей — Киевстар</title>
-  <link rel="stylesheet" href="styles.css?v=202612111355" />
+  <link rel="stylesheet" href="styles.css?v=202612120515" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -77,6 +77,10 @@
   </div>
   <main class="main">
     <div class="container">
+      <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" style="display: none;">
+        <span class="offline-banner__dot"></span>
+        <span class="offline-banner__text">Офлайн-режим — база адресов и ключи доступны из кэша</span>
+      </div>
       <button type="button" id="my-keys-bar" class="my-keys-bar" style="display: none;">
         <span class="my-keys-bar__left">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><path d="M12.3 11.7L4 20"/><path d="M6.5 17.5L9 20"/><path d="M9.5 14.5L11.5 16.5"/></svg>
@@ -256,9 +260,16 @@
           <div class="modal-body history-modal-body">
             <div class="history-filter">
               <input type="text" id="history-bundle-filter" class="search-input" placeholder="Например: 1_101" />
-              <select id="history-person-filter" class="history-person-select">
-                <option value="">Все сотрудники</option>
-              </select>
+              <div class="history-person-picker" id="history-person-picker">
+                <button type="button" class="history-person-picker__trigger" id="history-person-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="history-person-picker__label" id="history-person-label">Все сотрудники</span>
+                  <svg class="history-person-picker__arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="history-person-picker__menu" id="history-person-menu" role="listbox" style="display: none;"></div>
+                <select id="history-person-filter" class="history-person-select" style="display: none;" tabindex="-1" aria-hidden="true">
+                  <option value="">Все сотрудники</option>
+                </select>
+              </div>
             </div>
             <div class="history-action-chips" id="history-action-chips">
               <button type="button" class="filter-chip active" data-action="all">Все</button>
@@ -282,6 +293,10 @@
               <input type="text" id="access-address-search" class="search-input access-search-input" placeholder="Улица, ТКД или код..." autocomplete="off" />
             </div>
             <div class="access-search-actions">
+              <button type="button" class="btn btn-access-map" id="btn-open-access-map" title="Интерактивная карта Черкасс" aria-label="Карта доступа">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+                <span>Карта</span>
+              </button>
               <button type="button" class="btn btn-access-add" id="btn-add-address-all-zones" title="Добавить адрес" aria-label="Добавить адрес">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
               </button>
@@ -370,6 +385,7 @@
                 <div class="input-with-icon">
                   <input type="text" id="access-form-address" class="zone-input" placeholder="Улица и номер дома" autocomplete="off" />
                 </div>
+                <div id="zone-edit-dup-hint" class="dup-address-hint" style="display: none;"></div>
               </div>
               <div class="field">
                 <label for="access-form-code">Доступ</label>
@@ -400,6 +416,59 @@
           </div> -->
         </div>
       </div>
+
+      <!-- Интерактивная карта доступа (Черкассы) -->
+      <div class="modal-overlay access-map-modal-overlay" id="access-map-modal" style="display: none;">
+        <div class="modal zone-modal access-map-modal">
+          <div class="zone-modal-header access-map-header">
+            <div class="zone-modal-title">
+              <span class="zone-modal-title__icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg></span>
+              <h3>Карта доступа</h3>
+              <span class="access-map-stats" id="access-map-stats"></span>
+            </div>
+            <div class="access-map-header-actions">
+              <button type="button" class="btn access-map-route-btn" id="btn-access-map-my-route" title="Построить маршрут по всем домам моих ключей" style="display: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                <span>Маршрут</span>
+              </button>
+              <button type="button" class="btn access-map-3d-btn" id="btn-access-map-3d" title="Переключить 2D / 3D режим" aria-label="3D карта" aria-pressed="false">
+                <span>3D</span>
+              </button>
+              <button type="button" class="btn access-map-gps-btn" id="btn-access-map-gps" title="Показать моё местоположение" aria-label="Моё местоположение">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+                <span>Я здесь</span>
+              </button>
+              <button type="button" class="btn access-map-fs-btn" id="btn-access-map-fullscreen" title="На весь экран" aria-label="На весь экран">
+                <svg class="icon-fs-expand" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                <svg class="icon-fs-collapse" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+              <button type="button" class="modal-close zone-modal-close" id="close-access-map-modal" aria-label="Закрыть">&times;</button>
+            </div>
+          </div>
+          <div class="access-map-toolbar">
+            <div class="access-map-top-row">
+              <div class="access-map-search-wrap">
+                <svg class="access-map-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="access-map-search" class="access-map-search-input" placeholder="Найти улицу или дом на карте..." autocomplete="off" />
+                <button type="button" id="access-map-search-clear" class="access-map-search-clear" aria-label="Очистить" style="display:none;">&times;</button>
+                <div id="access-map-search-results" class="access-map-search-results" style="display:none;"></div>
+              </div>
+              <div class="access-map-layer-filter" id="access-map-layer-filter" role="tablist" aria-label="Слои карты">
+                <button type="button" class="map-layer-btn active" data-layer-filter="all">Все <span class="map-legend-count" data-layer-count="all">0</span></button>
+                <button type="button" class="map-layer-btn" data-layer-filter="access"><i class="map-legend-dot map-legend-dot--free"></i>С доступом <span class="map-legend-count" data-layer-count="access">0</span></button>
+                <button type="button" class="map-layer-btn" data-layer-filter="tkd"><i class="map-legend-dot map-legend-dot--tkd-gold"></i>С ТКД <span class="map-legend-count" data-layer-count="tkd">0</span></button>
+                <button type="button" class="map-layer-btn map-layer-btn--mine" data-layer-filter="my_keys"><i class="map-legend-dot map-legend-dot--mine"></i>Мои ключи <span class="map-legend-count" data-layer-count="my_keys">0</span></button>
+              </div>
+            </div>
+            <div class="access-map-zones" id="access-map-zones"></div>
+          </div>
+          <div class="access-map-stage">
+            <div id="access-map-canvas" class="access-map-canvas"></div>
+            <div id="access-map-canvas-3d" class="access-map-canvas access-map-canvas--3d" style="display: none;"></div>
+            <div id="access-map-loading" class="access-map-loading" style="display: none;">Загрузка карты…</div>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -415,17 +484,7 @@
       </div>
     </div>
     <div class="modal-body">
-      <div class="people-manage-toolbar">
-        <div class="people-manage-search-wrap">
-          <input type="text" id="people-manage-search" class="search-input" placeholder="Поиск по имени или телефону..." autocomplete="off" />
-        </div>
-        <button type="button" class="btn btn-toggle-add-person admin-only" id="btn-toggle-add-person">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          <span>Добавить</span>
-        </button>
-      </div>
-
-      <div class="add-person-form admin-only" id="add-person-form" style="display: none;">
+      <div class="add-person-form admin-only" id="add-person-form">
         <h4 class="form-subtitle">Новый сотрудник</h4>
         
         <div class="form-grid">
@@ -617,12 +676,6 @@
        </div>
         <div class="modal-body">
          <div class="zone-edit-form zone-edit-form--global">
-           <div class="quick-paste-box">
-             <div class="quick-paste-box__row">
-               <input type="text" id="modal-add-quick-paste" class="zone-input quick-paste-box__input" placeholder="Вставь строку из ТГ (адрес, телефон, ТКД...)" autocomplete="off" />
-               <button type="button" class="btn quick-paste-box__btn" id="btn-modal-quick-parse" title="Разобрать по полям">Разобрать</button>
-             </div>
-           </div>
            <div class="field">
              <label for="modal-add-zone-trigger">Зона</label>
              <div class="zone-custom-select" id="modal-add-zone-picker">
@@ -673,6 +726,7 @@
              <div class="input-with-icon">
                <input type="text" id="modal-add-address" class="zone-input" placeholder="Улица и номер дома" autocomplete="off" />
              </div>
+             <div id="modal-add-dup-hint" class="dup-address-hint" style="display: none;"></div>
            </div>
            <div class="field">
              <label for="modal-add-code">Доступ</label>
@@ -822,6 +876,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=202612111330"></script>
+  <script src="app.js?v=202612120540"></script>
   </body>
 </html>

@@ -63,6 +63,13 @@ class ZoneAccessService {
         existing.notes = this.mergeStringLists(existing.notes, normalized.notes);
         existing.tkdEntries = this.mergeTkdLists(existing.tkdEntries, normalized.tkdEntries);
         existing.audit = this.normalizeAudit(normalized.audit);
+        if (Number.isFinite(normalized.lat) && Number.isFinite(normalized.lng)) {
+          existing.lat = normalized.lat;
+          existing.lng = normalized.lng;
+        }
+        if (Array.isArray(normalized.polygon) && normalized.polygon.length >= 3) {
+          existing.polygon = normalized.polygon;
+        }
       });
 
       result[zoneNum] = merged;
@@ -71,18 +78,70 @@ class ZoneAccessService {
     return result;
   }
 
+  static normalizePolygon(rawPolygon) {
+    if (!Array.isArray(rawPolygon) || rawPolygon.length < 3 || rawPolygon.length > 200) {
+      return null;
+    }
+    const pts = [];
+    for (let i = 0; i < rawPolygon.length; i += 1) {
+      const pair = rawPolygon[i];
+      if (!Array.isArray(pair) || pair.length < 2) return null;
+      const lat = Number(pair[0]);
+      const lng = Number(pair[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      pts.push([Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6]);
+    }
+    return pts.length >= 3 ? pts : null;
+  }
+
   static normalizeEntry(entry) {
     const safeEntry = entry && typeof entry === 'object' ? entry : {};
     const tkdEntries = Array.isArray(safeEntry.tkdEntries) ? safeEntry.tkdEntries : [];
     const notes = Array.isArray(safeEntry.notes) ? safeEntry.notes : [];
+    const lat = Number(safeEntry.lat);
+    const lng = Number(safeEntry.lng);
+    const polygon = this.normalizePolygon(safeEntry.polygon);
 
-    return {
+    const result = {
       address: String(safeEntry.address || '').trim(),
       code: String(safeEntry.code || '').trim(),
       notes: this.mergeStringLists([], notes),
       tkdEntries: this.mergeTkdLists([], tkdEntries),
       audit: this.normalizeAudit(safeEntry.audit)
     };
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+      result.lat = lat;
+      result.lng = lng;
+    }
+    if (polygon) {
+      result.polygon = polygon;
+    }
+    return result;
+  }
+
+  static async saveCoordinate(zoneNum, address, lat, lng, polygon = null) {
+    const zKey = String(zoneNum || '').trim();
+    const targetKey = this.getAddressKey(address);
+    const numLat = Number(lat);
+    const numLng = Number(lng);
+    const cleanPoly = this.normalizePolygon(polygon);
+    if (!zKey || !targetKey || !Number.isFinite(numLat) || !Number.isFinite(numLng)) {
+      return false;
+    }
+    const saved = await ZoneAccess.getAll();
+    const list = Array.isArray(saved[zKey]) ? [...saved[zKey]] : [];
+    const idx = list.findIndex((e) => e && this.getAddressKey(e.address) === targetKey);
+    const geoFields = cleanPoly
+      ? { lat: numLat, lng: numLng, polygon: cleanPoly }
+      : { lat: numLat, lng: numLng };
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...geoFields };
+    } else {
+      list.push({ address: String(address).trim(), code: '', notes: [], tkdEntries: [], ...geoFields });
+    }
+    saved[zKey] = list;
+    await ZoneAccess.replaceAll(saved);
+    return true;
   }
 
   static normalizeAudit(audit) {

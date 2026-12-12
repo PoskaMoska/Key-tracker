@@ -7,7 +7,7 @@ const { authenticate, checkRole } = require('./middleware/auth');
 const { handleLogin, handleWhoami, handleTryAutoLogin } = require('./routes/auth');
 const { handleGetState, handleTakeKeys, handleReturnKeys, handleTransferKeys, handleSetComment, handleGetHistory } = require('./routes/keys');
 const { handleGetUsers, handleAddUser, handleUpdateUser, handleDeleteUser, handleChangePassword, handleGetPassword } = require('./routes/users');
-const { handleGetZoneAccess, handleGetZoneAccessFull, handleReplaceZoneAccess } = require('./routes/zoneAccess');
+const { handleGetZoneAccess, handleGetZoneAccessFull, handleReplaceZoneAccess, handleGeocodeAddress } = require('./routes/zoneAccess');
 const { handleParseVoice, handleParseKeyVoice } = require('./routes/voice');
 const { handleSubscribe, handleUnsubscribe, handleGetVapidKey, handleTestPush } = require('./routes/push');
 const PushService = require('./services/PushService');
@@ -173,6 +173,7 @@ function matchRoute(pathname, method) {
     'GET /api/zone-access': withErrorHandling(requireAuth(authenticate, handleGetZoneAccess)),
     'GET /api/zone-access/full': withErrorHandling(requireAuth(authenticate, handleGetZoneAccessFull)),
     'PUT /api/zone-access': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleReplaceZoneAccess)),
+    'POST /api/zone-access/geocode': withErrorHandling(requireAuth(authenticate, handleGeocodeAddress)),
     'POST /api/voice/parse': withErrorHandling(requireAuth(authenticate, handleParseVoice)),
     'POST /api/voice/keys-parse': withErrorHandling(requireAuth(authenticate, handleParseKeyVoice)),
     'GET /api/botdata/stats': withErrorHandling(requireAuth(authenticate, botdataRoutes)),

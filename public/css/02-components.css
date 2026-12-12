@@ -2321,15 +2321,15 @@ body {
   height: 0;
 }
 
-/* Hook / peg centered above tag */
+/* Hook / peg centered and threaded right into the tag eyelet */
 .key-hook__peg {
   width: 24px;
-  height: 15px;
+  height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto -4px;
-  z-index: 2;
+  margin: 0 auto -11px;
+  z-index: 3;
   pointer-events: none;
   color: rgba(148, 163, 184, 0.72);
 }
@@ -2403,7 +2403,7 @@ body {
 }
 
 .key-hook-card--taken .key-hook__tkd {
-  color: #cbd5e1;
+  color: #f8fafc;
 }
 
 .key-hook__key-inline {
@@ -2435,16 +2435,17 @@ body {
   border-color: #38bdf8;
 }
 
-/* Taken by colleague: warm amber dashed hook slot */
+/* Taken by colleague: solid rich warm-amber glass tag matching blue/green tags */
 .key-hook-card--taken .key-hook__tag {
-  border: 1px dashed rgba(251, 146, 60, 0.52);
-  background: rgba(234, 88, 12, 0.07);
-  box-shadow: none;
+  border: 1px solid rgba(251, 146, 60, 0.42);
+  background: linear-gradient(180deg, rgba(66, 36, 18, 0.82) 0%, rgba(22, 18, 30, 0.92) 100%);
+  box-shadow: 0 5px 12px rgba(2, 6, 23, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .key-hook-card--taken:hover .key-hook__tag {
-  border-color: rgba(251, 146, 60, 0.82);
-  background: rgba(234, 88, 12, 0.13);
+  border-color: rgba(251, 146, 60, 0.76);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(249, 115, 22, 0.18);
 }
 
 /* Held by current user: solid rich sky-blue glass tag matching green free tag */
@@ -2765,6 +2766,64 @@ body {
     font-size: 0.62rem;
     padding: 1px 5px;
   }
+
+  /* Ключница modal: clean 8x2 zone grid (no right-edge clipping) + full zone fits cleanly */
+  #bundle-catalog-modal .bundle-catalog-modal:has(.bundle-list--cabinet) {
+    max-height: 94dvh !important;
+  }
+
+  #bundle-catalog-modal .bundle-catalog-body:has(.bundle-list--cabinet) {
+    gap: 8px;
+    padding: 0.65rem 0.75rem !important;
+  }
+
+  #bundle-modal-filter-chips {
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #bundle-modal-filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  #bundle-modal-filter-chips .filter-chip {
+    padding: 0.28rem 0.5rem !important;
+    font-size: 0.72rem !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .bundle-modal-zone-jump {
+    display: grid !important;
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .bundle-zone-jump-btn {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 25px !important;
+    padding: 0 !important;
+    font-size: 0.72rem !important;
+  }
+
+  #bundle-modal-list.bundle-list--cabinet {
+    max-height: 68dvh !important;
+  }
+
+  #bundle-modal-list.bundle-list--cabinet .cabinet-zone-shelf__grid {
+    gap: 6px 5px !important;
+  }
+
+  #bundle-modal-list.bundle-list--cabinet .key-hook__tag {
+    min-height: 62px !important;
+    padding: 16px 4px 5px !important;
+    gap: 4px !important;
+  }
 }
 
 @media (max-width: 340px) {
@@ -2772,4 +2831,48 @@ body {
   #bundle-modal-list.bundle-list--cabinet .cabinet-zone-shelf__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* ===== Offline mode status banner ===== */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0.55rem 0.9rem;
+  margin-bottom: 0.75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 146, 60, 0.42);
+  background: linear-gradient(180deg, rgba(67, 20, 7, 0.82) 0%, rgba(45, 16, 8, 0.88) 100%);
+  color: #fed7aa;
+  font-size: 0.82rem;
+  font-weight: 500;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.offline-banner__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fb923c;
+  box-shadow: 0 0 8px rgba(251, 146, 60, 0.85);
+  flex-shrink: 0;
+  animation: offlineDotPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes offlineDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.offline-banner--synced {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: linear-gradient(180deg, rgba(6, 78, 59, 0.82) 0%, rgba(4, 47, 46, 0.88) 100%);
+  color: #a7f3d0;
+}
+
+.offline-banner--synced .offline-banner__dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+  animation: none;
 }
