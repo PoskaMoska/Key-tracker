@@ -1651,23 +1651,51 @@ a.tkd-bundle-pill--taken:hover {
     gap: 6px;
   }
 
+  .access-search-item {
+    padding: 0.72rem 0.8rem;
+    gap: 7px;
+  }
+
   .access-search-item__top {
-    flex-wrap: wrap;
-    row-gap: 6px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
   }
 
   .access-search-item__left {
-    flex: 1 1 170px;
+    flex: none;
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .access-search-item__pin {
+    margin-top: 2px;
+  }
+
+  .access-search-item__street {
+    white-space: normal;
+    line-height: 1.28;
+    font-size: 0.93rem;
   }
 
   .access-search-item__right {
-    margin-left: auto;
-    max-width: 100%;
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    gap: 6px;
   }
 
   .access-search-item__zone {
-    max-width: calc(100% - 36px);
-    font-size: 0.7rem;
+    max-width: calc(100% - 72px);
+    font-size: 0.71rem;
+    margin-right: auto;
+  }
+
+  .access-search-item__edit,
+  .access-search-item__add,
+  .access-search-item__map {
+    width: 28px;
+    height: 28px;
   }
 
   .access-admin-log-toggle {
@@ -3242,8 +3270,11 @@ a.tkd-bundle-pill--taken:hover {
 .access-map-gps-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 0.38rem 0.72rem !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 11px !important;
   font-size: 0.78rem !important;
   font-weight: 600 !important;
   border-radius: 9px !important;
@@ -3251,6 +3282,21 @@ a.tkd-bundle-pill--taken:hover {
   background: rgba(14, 165, 233, 0.16) !important;
   color: #7dd3fc !important;
   cursor: pointer;
+}
+
+.access-map-header-actions .zone-modal-close {
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  border-radius: 9px !important;
+}
+
+.access-map-header-actions .zone-modal-close:hover {
+  background: #dc2626 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.5) !important;
 }
 
 .access-map-gps-btn:hover {
@@ -3368,8 +3414,10 @@ a.tkd-bundle-pill--taken:hover {
 .access-map-route-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  height: 34px;
+  height: 34px !important;
+  min-height: 34px !important;
   padding: 0 10px !important;
   font-size: 0.76rem !important;
   font-weight: 600 !important;
@@ -3390,7 +3438,8 @@ a.tkd-bundle-pill--taken:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
+  height: 34px !important;
+  min-height: 34px !important;
   padding: 0 11px !important;
   font-size: 0.78rem !important;
   font-weight: 700 !important;
@@ -3419,8 +3468,10 @@ a.tkd-bundle-pill--taken:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
   padding: 0 !important;
   border-radius: 9px !important;
   border: 1px solid rgba(148, 163, 184, 0.25) !important;
@@ -4235,4 +4286,482 @@ a.tkd-bundle-pill--taken:hover {
   .access-map-stage {
     height: 62dvh;
   }
+}
+
+/* =========================================================
+   City-wide TKD Equipment Placement & Zone Mode Switcher
+   ========================================================= */
+.zone-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 10px;
+}
+
+.zone-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.zone-mode-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.zone-mode-tab:hover {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.zone-mode-tab.active[data-zone-mode="access"] {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: #7dd3fc;
+}
+
+.zone-mode-tab.active[data-zone-mode="tkd"] {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fcd34d;
+}
+
+.zone-mode-tab__count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  color: inherit;
+}
+
+/* Enhanced structured TKD equipment pills in search & zone list */
+.access-search-item__tkd {
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  flex-wrap: wrap;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.tkd-chip-code {
+  font-weight: 700;
+  color: #f1f5f9;
+  letter-spacing: 0.01em;
+}
+
+.tkd-chip-entr {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.tkd-chip-place {
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.tkd-chip-place--roof,
+.house-col__place--roof {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.tkd-chip-place--mid,
+.house-col__place--mid {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.tkd-chip-place--basement,
+.house-col__place--basement {
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.tkd-chip-ups {
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.32);
+}
+
+/* Color-coded placement pill under each entrance in house schema */
+.house-col__place {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.7rem;
+  max-width: 132px;
+}
+
+/* UPS (ДБЖ) note strip underneath house schema */
+.house-ups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.house-ups-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  font-size: 0.77rem;
+  line-height: 1.35;
+}
+
+.house-ups-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde047;
+  font-weight: 700;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.house-ups-text {
+  color: #e2e8f0;
+  word-break: break-word;
+}
+
+.house-ups-phone {
+  color: #38bdf8;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Inline TKD equipment row inside zone modal "Все ТКД" tab */
+.address-card__tkd-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.address-card--tkd-only {
+  border-left: 2px solid rgba(245, 158, 11, 0.48);
+}
+
+.access-search-item--tkd-only {
+  border-left: 2px solid rgba(245, 158, 11, 0.5);
+}
+
+.address-card__add-access-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.address-card__add-access-btn:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+/* Quick search inside Zone Access Modal + 1-tap Edit/Add button in Access search */
+.zone-mode-bar {
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.zone-modal-search-wrap {
+  position: relative;
+  flex: 1 1 170px;
+  min-width: 150px;
+  max-width: 280px;
+  display: flex;
+  align-items: center;
+}
+
+.zone-modal-search-icon {
+  position: absolute;
+  left: 9px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.zone-modal-search-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 26px 0 28px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.78);
+  color: #f1f5f9;
+  font-size: 0.8rem;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.zone-modal-search-input::placeholder {
+  color: rgba(148, 163, 184, 0.55);
+}
+
+.zone-modal-search-input:focus {
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.14);
+}
+
+.zone-modal-search-clear {
+  position: absolute;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.zone-modal-search-clear:hover {
+  background: rgba(148, 163, 184, 0.32);
+  color: #fff;
+}
+
+.access-search-item__edit,
+.access-search-item__add {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.access-search-item__edit {
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+}
+
+.access-search-item__edit:hover {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.access-search-item__add {
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.access-search-item__add:hover {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #d1fae5;
+}
+
+@media (max-width: 560px) {
+  .zone-modal-search-wrap {
+    max-width: 100%;
+    flex-basis: 100%;
+  }
+}
+
+/* Unified, clean layout for "Все ТКД" tab inside Zone Access Modal */
+#zone-access-modal .address-card--tkd-view .address-card__header {
+  align-items: center;
+  gap: 12px;
+}
+
+#zone-access-modal .address-card--tkd-view .address-card__info {
+  flex: 0 0 185px;
+  min-width: 155px;
+}
+
+#zone-access-modal .address-card--tkd-view .address-card__tkd-inline {
+  flex: 1 1 auto;
+  width: auto;
+  margin-top: 0;
+  gap: 6px;
+}
+
+#zone-access-modal .address-card--has-access {
+  border-left: 2px solid rgba(16, 185, 129, 0.55);
+}
+
+#zone-access-modal .address-card__goto-access-btn,
+#zone-access-modal .address-card__add-access-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#zone-access-modal .address-card__goto-access-btn::before,
+#zone-access-modal .address-card__goto-access-btn::after,
+#zone-access-modal .address-card__add-access-btn::before,
+#zone-access-modal .address-card__add-access-btn::after {
+  content: none !important;
+  display: none !important;
+}
+
+#zone-access-modal .address-card__goto-access-btn {
+  border: 1px solid rgba(16, 185, 129, 0.48) !important;
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #6ee7b7 !important;
+}
+
+#zone-access-modal .address-card__goto-access-btn:hover {
+  background: rgba(16, 185, 129, 0.3) !important;
+  border-color: rgba(16, 185, 129, 0.72) !important;
+  color: #d1fae5 !important;
+}
+
+#zone-access-modal .address-card__add-access-btn {
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+  background: rgba(148, 163, 184, 0.08) !important;
+  color: #94a3b8 !important;
+}
+
+#zone-access-modal .address-card__add-access-btn:hover {
+  border-color: rgba(16, 185, 129, 0.48) !important;
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: #6ee7b7 !important;
+}
+
+#zone-access-modal .address-card--flash {
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.65), 0 0 18px rgba(16, 185, 129, 0.22) !important;
+  transition: box-shadow 0.35s ease;
+}
+
+@media (max-width: 680px) {
+  #zone-access-modal .address-card--tkd-view .address-card__header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #zone-access-modal .address-card--tkd-view .address-card__info {
+    flex: 1 1 calc(100% - 115px);
+    min-width: 0;
+  }
+  #zone-access-modal .address-card--tkd-view .address-card__actions {
+    order: 2;
+  }
+  #zone-access-modal .address-card--tkd-view .address-card__tkd-inline {
+    order: 3;
+    flex-basis: 100%;
+    width: 100%;
+  }
+}
+
+/* Shared TKD placement badge, copyable TKD chips & street group dividers */
+.tkd-shared-place {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 9px !important;
+  border-radius: 8px !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+}
+
+.tkd-chip--copyable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.tkd-chip--copyable:hover {
+  border-color: rgba(56, 189, 248, 0.52);
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.tkd-chip--copyable:active {
+  transform: scale(0.97);
+}
+
+.zone-street-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 2px 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+}
+
+.zone-street-divider:first-child {
+  margin-top: 2px;
+}
+
+.zone-street-divider__name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.zone-street-divider__count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 1.5;
 }

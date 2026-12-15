@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'key-tracker-shell-v3';
+const SHELL_CACHE = 'key-tracker-shell-v4';
 const API_CACHE = 'key-tracker-api-v1';
 
 const SHELL_ASSETS = [
@@ -15,6 +15,7 @@ const SHELL_ASSETS = [
   '/js/voice/number-parser.js',
   '/js/voice/voice-input.js',
   '/js/zone-access/search.js',
+  '/js/tkd-houses.json',
 ];
 
 const CACHEABLE_API_PATHS = [

@@ -165,7 +165,7 @@
 
 #people-modal.modal-overlay .field input::placeholder,
 #people-modal.modal-overlay .search-input::placeholder {
-  color: #94a3b8;
+  color: rgba(148, 163, 184, 0.52);
 }
 
 #people-modal.modal-overlay .field input:focus,
@@ -415,7 +415,7 @@
 
 #password-modal.modal-overlay .field input::placeholder,
 #edit-person-modal.modal-overlay .field input::placeholder {
-  color: #94a3b8;
+  color: rgba(148, 163, 184, 0.52);
 }
 
 #password-modal.modal-overlay .field input:focus,
@@ -1672,4 +1672,359 @@ body.admin-mode .btn-toggle-add-person.active {
   width: auto !important;
   min-width: 84px;
   flex: 0 0 auto !important;
+}
+
+/* =========================================================
+   Header Guide Button & Interactive Guide Modal
+   ========================================================= */
+.header-row {
+  position: relative;
+}
+
+.header-guide-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.header-guide-btn:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.header-guide-btn:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+.guide-modal-overlay {
+  z-index: 9500;
+}
+
+.guide-modal {
+  width: 94%;
+  max-width: 720px;
+  max-height: 86vh;
+  background: #0f172a;
+  border: 1px solid rgba(71, 85, 105, 0.75);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.guide-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+  background: rgba(15, 23, 42, 0.95);
+}
+
+.guide-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.guide-modal-title-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.guide-modal-header h3 {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.guide-modal-subtitle {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.guide-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+  background: rgba(15, 23, 42, 0.65);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.guide-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.guide-tab {
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(30, 41, 59, 0.55);
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.guide-tab:hover {
+  color: #e2e8f0;
+  background: rgba(51, 65, 85, 0.6);
+}
+
+.guide-tab.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.guide-modal-body {
+  padding: 16px 18px 18px;
+  overflow-y: auto;
+  background: #0b1220;
+}
+
+.guide-panel {
+  display: none;
+}
+
+.guide-panel.active {
+  display: block;
+}
+
+.guide-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.guide-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(51, 65, 85, 0.72);
+  border-radius: 13px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guide-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guide-card__num {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.guide-card h4 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  line-height: 1.25;
+}
+
+.guide-card p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.guide-card code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+  font-size: 0.75rem;
+}
+
+.guide-card__note {
+  font-size: 0.76rem !important;
+  color: #94a3b8 !important;
+}
+
+.guide-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.79rem;
+  color: #cbd5e1;
+  line-height: 1.42;
+}
+
+.guide-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.guide-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.guide-pill--free,
+.guide-pill--base {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  color: #6ee7b7;
+}
+
+.guide-pill--mine,
+.guide-pill--roof {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #7dd3fc;
+}
+
+.guide-pill--taken {
+  background: rgba(249, 115, 22, 0.18);
+  border: 1px solid rgba(251, 146, 60, 0.42);
+  color: #fdba74;
+}
+
+.guide-pill--warn,
+.guide-pill--mid {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.guide-pill--neutral {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+
+.guide-footer-action {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.guide-action-btn {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.guide-action-btn:hover {
+  background: rgba(56, 189, 248, 0.26);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.guide-action-btn--map {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.guide-action-btn--map:hover {
+  background: rgba(16, 185, 129, 0.26);
+  border-color: rgba(16, 185, 129, 0.65);
+}
+
+@media (max-width: 640px) {
+  .header-guide-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .guide-modal {
+    width: 96%;
+    max-height: 90vh;
+    border-radius: 15px;
+  }
+  .guide-cards {
+    grid-template-columns: 1fr;
+  }
+  .guide-modal-body {
+    padding: 12px 13px 16px;
+  }
+  .guide-footer-action {
+    justify-content: stretch;
+  }
+  .guide-action-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+/* Custom dark employee picker inside Transfer Modal */
+.transfer-person-picker {
+  width: 100%;
+  position: relative;
+}
+
+.transfer-person-picker .history-person-picker__trigger {
+  width: 100%;
+}
+
+.transfer-person-picker__menu {
+  max-height: 230px;
+  overflow-y: auto;
+  z-index: 30;
+}
+
+#transfer-modal .modal-body {
+  overflow: visible;
 }

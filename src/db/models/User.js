@@ -53,6 +53,7 @@ class User {
           name TEXT UNIQUE NOT NULL,
           phone TEXT,
           password_hash TEXT,
+          plain_password TEXT,
           is_admin BOOLEAN DEFAULT false,
           role TEXT DEFAULT 'USER'
         )
@@ -66,6 +67,7 @@ class User {
     if (database.isPostgreSQL()) {
       await database.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT');
       await database.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT');
+      await database.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS plain_password TEXT');
       await database.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT false');
       await database.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT \'USER\'');
       await database.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS login_count INTEGER DEFAULT 0');
@@ -102,7 +104,7 @@ class User {
       isAdmin: row.is_admin,
       role: row.role,
       passwordHash: row.password_hash,
-      plainPassword: '',
+      plainPassword: row.plain_password || '',
       source: 'users',
       loginCount: row.login_count || 0
     };
@@ -211,6 +213,7 @@ class User {
       
       if (password) {
         user.passwordHash = await bcrypt.hash(password, 10);
+        user.plainPassword = password;
       }
       
       this.memoryUsers.set(id, user);
@@ -346,7 +349,6 @@ class User {
       const user = this.memoryUsers.get(userId);
       if (user) {
         user.passwordHash = await bcrypt.hash(newPassword, 10);
-        user.plainPassword = newPassword;
         user.plainPassword = newPassword;
       }
     }
