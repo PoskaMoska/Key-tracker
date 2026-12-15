@@ -2320,11 +2320,11 @@ function showValidationErrors(errors, options = {}) {
       const visible = valid.slice(0, maxPills);
       const extra = valid.length > maxPills ? valid.length - maxPills : 0;
 
-      // Если в доме >= 2 ТКД и у всех одно место установки — выносим его 1 общим бейджем
+      // Если у всех ТКД дома одно место установки (включая дома с 1 ТКД) — всегда ставим бейдж слева для ровной колонки
       const parsedVisible = visible.map((e) => parseTkdPlaceInfo(e.place));
       const nonEmptyPlaces = parsedVisible.map((p) => p.shortPlace).filter(Boolean);
       const uniquePlaceSet = new Set(nonEmptyPlaces.map((p) => p.toLowerCase()));
-      const hasSharedPlace = visible.length >= 2 && nonEmptyPlaces.length === visible.length && uniquePlaceSet.size === 1;
+      const hasSharedPlace = visible.length >= 1 && nonEmptyPlaces.length === visible.length && uniquePlaceSet.size === 1;
       const sharedInfo = hasSharedPlace ? parsedVisible[0] : null;
 
       const sharedBadgeHtml = sharedInfo
@@ -2706,8 +2706,8 @@ function showValidationErrors(errors, options = {}) {
      if (editForm) editForm.style.display = 'none';
      if (addressListEl) addressListEl.style.display = 'block';
      if (zoneModal) zoneModal.style.display = 'flex';
-     // Show FAB button when showing address list
-     if (fabBtnInZone) fabBtnInZone.style.display = '';
+     // Show FAB '+' button only in 'access' tab (not in 'Все ТКД' directory)
+     if (fabBtnInZone) fabBtnInZone.style.display = currentZoneModalMode === 'tkd' ? 'none' : '';
      // Show footer when showing address list
      const zoneFooter = document.querySelector('.zone-modal-footer');
      if (zoneFooter) zoneFooter.style.display = 'flex';

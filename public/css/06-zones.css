@@ -4765,3 +4765,36 @@ a.tkd-bundle-pill--taken:hover {
   padding: 0 6px;
   line-height: 1.5;
 }
+
+/* Compact TKD chips on mobile for denser, cleaner zone lists */
+@media (max-width: 640px) {
+  #zone-access-modal .address-card--tkd-view .address-card__tkd-inline {
+    gap: 5px;
+  }
+  #zone-access-modal .address-card--tkd-view .access-search-item__tkd {
+    padding: 2px 7px;
+    min-height: 24px;
+    font-size: 0.71rem;
+    gap: 4px;
+  }
+  #zone-access-modal .address-card--tkd-view .tkd-shared-place {
+    min-height: 24px;
+    padding: 2px 8px !important;
+    font-size: 0.7rem !important;
+  }
+}
+
+/* Keep #zone-access-modal & #add-address-modal pinned near top on mobile & responsive to virtual keyboard (100dvh) */
+@media (max-width: 640px) {
+  #zone-access-modal.modal-overlay,
+  #add-address-modal.modal-overlay {
+    align-items: flex-start !important;
+    padding-top: calc(10px + var(--safe-top)) !important;
+    padding-bottom: 10px !important;
+  }
+  #zone-access-modal .zone-modal,
+  #add-address-modal .zone-modal,
+  #add-address-modal .modal {
+    max-height: calc(100dvh - 20px - var(--safe-top)) !important;
+  }
+}
