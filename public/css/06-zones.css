@@ -4784,17 +4784,3 @@ a.tkd-bundle-pill--taken:hover {
   }
 }
 
-/* Keep #zone-access-modal & #add-address-modal pinned near top on mobile & responsive to virtual keyboard (100dvh) */
-@media (max-width: 640px) {
-  #zone-access-modal.modal-overlay,
-  #add-address-modal.modal-overlay {
-    align-items: flex-start !important;
-    padding-top: calc(10px + var(--safe-top)) !important;
-    padding-bottom: 10px !important;
-  }
-  #zone-access-modal .zone-modal,
-  #add-address-modal .zone-modal,
-  #add-address-modal .modal {
-    max-height: calc(100dvh - 20px - var(--safe-top)) !important;
-  }
-}
