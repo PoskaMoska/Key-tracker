@@ -1774,7 +1774,9 @@ body.admin-mode .btn-toggle-add-person.active {
   padding: 10px 16px;
   border-bottom: 1px solid rgba(51, 65, 85, 0.65);
   background: rgba(15, 23, 42, 0.65);
+  flex-shrink: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 
@@ -1993,6 +1995,19 @@ body.admin-mode .btn-toggle-add-person.active {
     width: 96%;
     max-height: 90vh;
     border-radius: 15px;
+  }
+  .guide-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px 12px;
+    overflow: visible;
+  }
+  .guide-tab {
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 0.78rem;
+    white-space: nowrap;
   }
   .guide-cards {
     grid-template-columns: 1fr;
