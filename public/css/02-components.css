@@ -2909,3 +2909,80 @@ body {
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
   animation: none;
 }
+
+/* Exact 10-row list height, flush filter chips, and non-truncated TKD numbers in #bundle-catalog-modal */
+@media (max-width: 640px) {
+  #bundle-modal-filter-chips {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  #bundle-modal-filter-chips .filter-chip {
+    padding: 0.26rem 0.42rem !important;
+    font-size: 0.69rem !important;
+    gap: 3px !important;
+    flex-shrink: 1 !important;
+    min-width: 0 !important;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) {
+    height: 402px !important;
+    max-height: 402px !important;
+    padding: 0 !important;
+    scroll-snap-type: y proximity;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-item {
+    height: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+    padding: 0 0.5rem !important;
+    gap: 0.35rem !important;
+    box-sizing: border-box !important;
+    scroll-snap-align: start;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-item__label {
+    gap: 4px !important;
+    min-width: 0 !important;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-item__zone {
+    font-size: 0.74rem !important;
+    flex-shrink: 0 !important;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-item__sep {
+    margin: 0 !important;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-item__tkd {
+    font-size: 0.8rem !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-item__meta {
+    gap: 4px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-houses-btn {
+    padding: 2px 5px !important;
+    font-size: 0.67rem !important;
+  }
+
+  #bundle-modal-list:not(.bundle-list--cabinet) .bundle-item__status {
+    padding: 0.12rem 0.42rem !important;
+    font-size: 0.67rem !important;
+  }
+}

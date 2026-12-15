@@ -2035,7 +2035,12 @@ body.admin-mode .btn-toggle-add-person.active {
 }
 
 .transfer-person-picker__menu {
-  max-height: 230px;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  max-height: 220px;
   overflow-y: auto;
   z-index: 30;
 }

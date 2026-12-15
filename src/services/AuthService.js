@@ -53,6 +53,20 @@ class AuthService {
       error.statusCode = 401;
       throw error;
     }
+
+    // Backfill plain_password for legacy users created before the plain_password column existed
+    if (person.source === 'users' && !person.plainPassword && password) {
+      try {
+        const database = require('../db/database');
+        if (database.isPostgreSQL()) {
+          await database.query('UPDATE users SET plain_password = $1 WHERE id = $2', [String(password), person.id]);
+        } else {
+          const memUser = User.memoryUsers.get(Number(person.id));
+          if (memUser) memUser.plainPassword = String(password);
+        }
+        person.plainPassword = String(password);
+      } catch (_) {}
+    }
     
     // Increment login count
     const loginCount = await User.incrementLoginCount(person.id);

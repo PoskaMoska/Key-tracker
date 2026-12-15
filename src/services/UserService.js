@@ -51,8 +51,24 @@ class UserService {
     const User = require('../db/models/User');
     const database = require('../db/database');
     if (database.isPostgreSQL()) {
-      const result = await database.query('SELECT plain_password FROM users WHERE id = $1', [id]);
-      return result.rows.length > 0 ? result.rows[0].plain_password : null;
+      const result = await database.query('SELECT name, plain_password FROM users WHERE id = $1', [id]);
+      if (result.rows.length > 0 && result.rows[0].plain_password) {
+        return result.rows[0].plain_password;
+      }
+      if (await User.tableExists('people')) {
+        const userName = result.rows.length > 0 ? result.rows[0].name : null;
+        if (userName) {
+          const byName = await database.query('SELECT plain_password FROM people WHERE LOWER(name) = LOWER($1) LIMIT 1', [userName]);
+          if (byName.rows.length > 0 && byName.rows[0].plain_password) {
+            return byName.rows[0].plain_password;
+          }
+        }
+        const byId = await database.query('SELECT plain_password FROM people WHERE id = $1 LIMIT 1', [id]);
+        if (byId.rows.length > 0 && byId.rows[0].plain_password) {
+          return byId.rows[0].plain_password;
+        }
+      }
+      return null;
     } else {
       const user = User.memoryUsers.get(Number(id));
       return user ? user.plainPassword : null;

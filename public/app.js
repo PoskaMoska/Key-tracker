@@ -2364,9 +2364,14 @@ function showValidationErrors(errors, options = {}) {
 
      // Собираем все дома с ТКД в этой зоне (объединяя базу Доступа и справочник города)
      const accessByCanon = new Map();
+     const accessTkdCodes = new Set();
      addresses.forEach((addr, idx) => {
        const ck = buildAddressCanonKey(addr && addr.address);
        if (ck && !accessByCanon.has(ck)) accessByCanon.set(ck, { addr, idx });
+       getDisplayTkdEntries(addr).forEach((e) => {
+         const code = String((e && e.tkd) || '').trim().toLowerCase();
+         if (code) accessTkdCodes.add(code);
+       });
      });
 
      const allZoneTkdItems = [];
@@ -2383,9 +2388,19 @@ function showValidationErrors(errors, options = {}) {
        if (String(h.zone) !== zoneKey) return;
        const ck = buildAddressCanonKey(h.address);
        if (ck && (addedTkdCanon.has(ck) || accessByCanon.has(ck))) return;
+       const hEntries = Array.isArray(h.tkdEntries) ? h.tkdEntries : [];
+       const overlapsExistingTkd = hEntries.some((e) => {
+         const code = String((e && e.tkd) || '').trim().toLowerCase();
+         return code && accessTkdCodes.has(code);
+       });
+       if (overlapsExistingTkd) return;
        if (ck) addedTkdCanon.add(ck);
+       hEntries.forEach((e) => {
+         const code = String((e && e.tkd) || '').trim().toLowerCase();
+         if (code) accessTkdCodes.add(code);
+       });
        allZoneTkdItems.push({
-         addr: { address: h.address, tkdEntries: h.tkdEntries || [] },
+         addr: { address: h.address, tkdEntries: hEntries },
          idx: -1,
          tkdOnlyKey: ck || `${zoneKey}::${h.address}`,
          isTkdOnly: true,
@@ -3597,12 +3612,14 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
           'Authorization': 'Bearer ' + authToken
         },
       });
-      if (!res.ok) throw new Error('Failed to get password');
-      const data = await res.json();
-      return data.password;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, password: null, error: data.error || 'Не удалось получить пароль сотрудника' };
+      }
+      return { ok: true, password: data.password || null, error: null };
     } catch (e) {
       console.error('Ошибка получения пароля', e);
-      return null;
+      return { ok: false, password: null, error: 'Ошибка соединения при получении пароля' };
     }
   }
 
@@ -4744,12 +4761,15 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       btnShowPassword.addEventListener('click', async () => {
         if (passwordModalCurrent.textContent === '••••••••') {
           if (currentEditPersonId !== null) {
-            const realPassword = await getPersonPassword(currentEditPersonId);
-            if (realPassword) {
-              passwordModalCurrent.textContent = realPassword;
+            const pwdRes = await getPersonPassword(currentEditPersonId);
+            if (!pwdRes.ok) {
+              showCustomAlert(pwdRes.error || 'Не удалось получить пароль сотрудника');
+            } else if (pwdRes.password) {
+              passwordModalCurrent.textContent = pwdRes.password;
               setPasswordEyeState(true);
             } else {
-              showCustomAlert('Не удалось получить пароль сотрудника');
+              passwordModalCurrent.textContent = 'Не сохранён (задай новый ниже)';
+              setPasswordEyeState(true);
             }
           }
         } else {
@@ -4763,11 +4783,16 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       btnCopyCredentials.addEventListener('click', async () => {
         if (!currentPasswordPerson || currentEditPersonId === null) return;
         let pwd = passwordModalCurrent.textContent;
-        if (!pwd || pwd === '••••••••') {
-          pwd = await getPersonPassword(currentEditPersonId);
+        if (!pwd || pwd === '••••••••' || pwd.startsWith('Не сохранён')) {
+          const pwdRes = await getPersonPassword(currentEditPersonId);
+          if (!pwdRes.ok) {
+            showCustomAlert(pwdRes.error || 'Не удалось получить пароль для копирования');
+            return;
+          }
+          pwd = pwdRes.password;
         }
         if (!pwd) {
-          showCustomAlert('Не удалось получить пароль для копирования');
+          showCustomAlert('Пароль этого сотрудника не сохранён в открытом виде. Сначала задай новый пароль ниже.');
           return;
         }
         const text = `Логин: ${currentPasswordPerson.name}\nПароль: ${pwd}`;
@@ -5073,6 +5098,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
   function buildBundleToAddressesMap() {
     const map = new Map(); // bundleId -> [{ zoneNum, addressIdx, addr, tkds: [], isTkdOnly, tkdOnlyKey }]
     const seenPerBundle = new Map();
+    const seenTkdsPerBundle = new Map();
 
     const addHouseBundles = (zoneNum, addressIdx, addr, entries, isTkdOnly = false) => {
       if (!entries.length) return;
@@ -5094,10 +5120,18 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         if (!map.has(bundleId)) {
           map.set(bundleId, []);
           seenPerBundle.set(bundleId, new Set());
+          seenTkdsPerBundle.set(bundleId, new Set());
         }
         const seen = seenPerBundle.get(bundleId);
+        const seenTkds = seenTkdsPerBundle.get(bundleId);
         if (seen.has(ck)) return;
+        const hasDuplicateTkd = tkds.some((t) => seenTkds.has(String(t.tkd || '').toLowerCase()));
+        if (hasDuplicateTkd) return;
         seen.add(ck);
+        tkds.forEach((t) => {
+          const k = String(t.tkd || '').toLowerCase();
+          if (k) seenTkds.add(k);
+        });
         map.get(bundleId).push({
           zoneNum,
           addressIdx,
@@ -5921,20 +5955,15 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         menuEl.innerHTML = '';
         availablePeople.forEach((p) => {
           const isSelected = p.name === selectedName;
-          const initials = String(p.name || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((w) => w[0])
-            .join('')
-            .toUpperCase() || '?';
+          const tone = getPersonAvatarTone(p.name);
+          const initials = getPersonInitials(p.name);
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'history-person-picker__opt' + (isSelected ? ' is-selected' : '');
           btn.setAttribute('role', 'option');
           btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
           btn.innerHTML =
-            `<span class="history-person-picker__avatar">${escapeHtml(initials)}</span>` +
+            `<span class="history-person-picker__avatar" style="background: ${tone.bg}; border-color: ${tone.border}; color: ${tone.color};">${escapeHtml(initials)}</span>` +
             `<span class="history-person-picker__opt-name">${escapeHtml(p.name)}</span>` +
             (isSelected ? `<span class="history-person-picker__check">${checkSvg}</span>` : '');
           btn.addEventListener('click', (e) => {
@@ -6585,7 +6614,8 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     }
 
     const streetCanon = normalizeCyrillicForKeys(streetRaw)
-      .replace(/^(?:б|ул|вул|пр|бул|пров)\s+/, '')
+      .replace(/^(?:б|в|г|к|м|с|о|ул|вул|пр|бул|пров)\s+/, '')
+      .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|академика|академіка)\s+/, '')
       .replace(/([а-яa-z]{4,})[ао]$/u, '$1')
       .trim();
 
@@ -6614,6 +6644,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     const isTkdQuery = /^\d+[_-]\d*$/.test(qCompact);
     const normQuery = normalizeCyrillicForKeys(rawQuery);
     const seenCanonKeys = new Set();
+    const seenTkdCodes = new Set();
 
     Object.keys(zoneAccessData).forEach((zoneNum) => {
       const addresses = zoneAccessData[zoneNum] || [];
@@ -6625,6 +6656,10 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         const accessItems = getAddressAccessItems(addr);
         const codeStr = accessItems.join(' · ');
         const tkdEntries = getDisplayTkdEntries(addr);
+        tkdEntries.forEach((e) => {
+          const code = String((e && e.tkd) || '').trim().toLowerCase();
+          if (code) seenTkdCodes.add(code);
+        });
 
         let score = -1;
         let matchType = 'address';
@@ -6696,6 +6731,11 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         if (ck && seenCanonKeys.has(ck)) return;
 
         const tkdEntries = Array.isArray(h.tkdEntries) ? h.tkdEntries : [];
+        const hasOverlapTkd = tkdEntries.some((e) => {
+          const code = String((e && e.tkd) || '').trim().toLowerCase();
+          return code && seenTkdCodes.has(code);
+        });
+        if (hasOverlapTkd) return;
         let score = -1;
         let matchType = 'address';
 
