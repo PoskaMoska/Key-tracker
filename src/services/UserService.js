@@ -1,8 +1,38 @@
 const User = require('../db/models/User');
 
 class UserService {
+  static normalizeOwnerName(name) {
+    return String(name || '').trim().toLowerCase().replace(/ё/g, 'е');
+  }
+
+  static isProtectedOwner(user) {
+    if (!user) return false;
+    const configured = process.env.OWNER_USERNAME || 'Артём';
+    const allowedNames = configured
+      .split(',')
+      .map((n) => this.normalizeOwnerName(n))
+      .filter(Boolean);
+    const userNorm = this.normalizeOwnerName(user.name);
+    if (userNorm && allowedNames.includes(userNorm)) return true;
+    const digits = String(user.phone || '').replace(/\D/g, '');
+    if (digits && (digits === '0664686808' || digits === '380664686808')) return true;
+    return false;
+  }
+
+  static isSameUser(actor, target) {
+    if (!actor || !target) return false;
+    if (actor.id != null && target.id != null && Number(actor.id) === Number(target.id)) return true;
+    const aName = this.normalizeOwnerName(actor.name || actor.username);
+    const tName = this.normalizeOwnerName(target.name);
+    return Boolean(aName && tName && aName === tName);
+  }
+
   static async getAll() {
-    return await User.getAll();
+    const list = await User.getAll();
+    return list.map((u) => ({
+      ...u,
+      isProtected: this.isProtectedOwner(u)
+    }));
   }
 
   static async create(name, phone, isAdmin = false, password = null) {

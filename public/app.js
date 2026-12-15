@@ -4437,159 +4437,51 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     const editor = document.createElement('div');
     editor.className = 'bundle-comment-editor';
 
-    let fullComment = String(currentComment || '').trim();
-    const { keys: bundleKeys, keyAddressMap } = expandBundleIndividualKeys(options.tkdRange, options.houses);
-
-    // Если уже есть заметки к конкретным ключам, сразу выбираем первую из них или "Вся связка"
-    const initialNotes = parseBundleKeyNotes(fullComment);
-    let selectedKey = initialNotes.length === 1 ? initialNotes[0].key : '';
-
-    // 1. Полоска уже сохранённых заметок (можно быстро кликнуть для правки или удалить ×)
-    const notesRow = document.createElement('div');
-    notesRow.className = 'bundle-key-notes-row';
-
-    // 2. Чипы выбора конкретного ключа: Вся связка | 171 | 172 | ...
-    const chipsRow = document.createElement('div');
-    chipsRow.className = 'bundle-key-chips-row';
-
-    // 3. Поле ввода для выбранного ключа
-    const inputWrap = document.createElement('div');
-    inputWrap.className = 'bundle-comment-input-wrap';
-
     const input = document.createElement('input');
     input.type = 'text';
     input.autocomplete = 'off';
     input.setAttribute('data-lpignore', 'true');
     input.setAttribute('data-form-type', 'other');
     input.className = 'bundle-comment-editor__input';
+    input.placeholder = 'Добавь комментарий';
+    input.value = currentComment || '';
 
-    const getNoteForKey = (k) => {
-      const found = parseBundleKeyNotes(fullComment).find((n) => n.key === k);
-      return found ? found.text : '';
-    };
-
-    const syncInputForSelectedKey = () => {
-      const noteText = getNoteForKey(selectedKey);
-      input.value = noteText;
-      input.placeholder = selectedKey
-        ? `Заметка к ключу ${selectedKey}${keyAddressMap.get(selectedKey) ? ` (${keyAddressMap.get(selectedKey)})` : ''}...`
-        : 'Комментарий ко всей связке...';
-    };
-
-    const renderChipsAndNotes = () => {
-      const notes = parseBundleKeyNotes(fullComment);
-      const notedKeys = new Set(notes.map((n) => n.key));
-
-      // Сохранённые заметки
-      notesRow.innerHTML = '';
-      if (notes.length) {
-        notesRow.style.display = 'flex';
-        notes.forEach((n) => {
-          const pill = document.createElement('span');
-          pill.className = 'bundle-key-note-pill' + (n.key === selectedKey ? ' active' : '');
-          pill.title = n.key ? `Редактировать заметку к ключу ${n.key}` : 'Редактировать общую заметку';
-          pill.innerHTML = `<span class="bundle-key-note-pill__text">${escapeHtml(n.key ? `${n.key}: ${n.text}` : n.text)}</span><button type="button" class="bundle-key-note-pill__del" aria-label="Удалить заметку">&times;</button>`;
-          pill.addEventListener('click', (e) => {
-            if (e.target.closest('.bundle-key-note-pill__del')) return;
-            selectedKey = n.key;
-            renderChipsAndNotes();
-            syncInputForSelectedKey();
-            input.focus();
-          });
-          pill.querySelector('.bundle-key-note-pill__del')?.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            fullComment = upsertBundleKeyNote(fullComment, n.key, '');
-            await saveComment(bundleId, fullComment);
-            renderChipsAndNotes();
-            syncInputForSelectedKey();
-          });
-          notesRow.appendChild(pill);
-        });
-      } else {
-        notesRow.style.display = 'none';
-      }
-
-      // Чипы выбора ключа
-      chipsRow.innerHTML = '';
-      if (bundleKeys.length) {
-        chipsRow.style.display = 'flex';
-        const allBtn = document.createElement('button');
-        allBtn.type = 'button';
-        allBtn.className = 'bundle-key-chip' + (selectedKey === '' ? ' active' : '') + (notedKeys.has('') ? ' has-note' : '');
-        allBtn.textContent = 'Вся связка';
-        allBtn.addEventListener('click', () => {
-          selectedKey = '';
-          renderChipsAndNotes();
-          syncInputForSelectedKey();
-          input.focus();
-        });
-        chipsRow.appendChild(allBtn);
-
-        bundleKeys.forEach((k) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'bundle-key-chip' + (selectedKey === k ? ' active' : '') + (notedKeys.has(k) ? ' has-note' : '');
-          btn.textContent = k;
-          const addrHint = keyAddressMap.get(k);
-          btn.title = addrHint ? `Ключ ${k} · ${addrHint}` : `Ключ ${k}`;
-          btn.addEventListener('click', () => {
-            selectedKey = k;
-            renderChipsAndNotes();
-            syncInputForSelectedKey();
-            input.focus();
-          });
-          chipsRow.appendChild(btn);
-        });
-      } else {
-        chipsRow.style.display = 'none';
-      }
-    };
-
+    let lastSavedValue = input.value.trim();
     let saveTimeout = null;
+
     const doSave = async () => {
-      if (saveTimeout) {
-        clearTimeout(saveTimeout);
-        saveTimeout = null;
-      }
-      const nextFull = upsertBundleKeyNote(fullComment, selectedKey, input.value);
-      if (nextFull === fullComment) return;
-      fullComment = nextFull;
-      await saveComment(bundleId, fullComment);
-      renderChipsAndNotes();
+      const nextComment = input.value.trim();
+      if (nextComment === lastSavedValue) return;
+      lastSavedValue = nextComment;
+      await saveComment(bundleId, nextComment);
 
       // Visual feedback
       input.style.borderColor = '#10b981';
       setTimeout(() => {
         input.style.borderColor = '';
-      }, 900);
+      }, 1000);
     };
 
+    // Debounced auto-save
     input.addEventListener('input', () => {
       if (saveTimeout) clearTimeout(saveTimeout);
-      saveTimeout = setTimeout(doSave, 1300);
+      saveTimeout = setTimeout(doSave, 1500);
     });
 
     input.addEventListener('blur', doSave);
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        doSave();
         input.blur();
       }
       if (showCancel && e.key === 'Escape') {
         e.preventDefault();
-        syncInputForSelectedKey();
+        input.value = lastSavedValue;
         input.blur();
       }
     });
 
-    renderChipsAndNotes();
-    syncInputForSelectedKey();
-
-    inputWrap.appendChild(input);
-    editor.appendChild(notesRow);
-    editor.appendChild(chipsRow);
-    editor.appendChild(inputWrap);
+    editor.appendChild(input);
     return editor;
   }
 
@@ -5009,6 +4901,13 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     const roleVal = person.isAdmin ? 'ADMIN' : 'USER';
     if (editPersonModalRole) editPersonModalRole.value = roleVal;
     syncRoleSegmented('edit-person-role-segmented', roleVal);
+    const editRoleSeg = document.getElementById('edit-person-role-segmented');
+    if (editRoleSeg) {
+      const lockRole = Boolean(person.isProtected);
+      editRoleSeg.querySelectorAll('.role-seg-btn').forEach((b) => {
+        b.disabled = lockRole && b.dataset.role !== 'ADMIN';
+      });
+    }
     if (editPersonModal) editPersonModal.style.display = 'flex';
   }
 
@@ -5042,6 +4941,8 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     const svgKey = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>';
     const svgTrash = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
+    const svgLock = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+
     filteredPeople.forEach((p) => {
       const item = document.createElement('div');
       item.className = 'person-manage-item';
@@ -5049,6 +4950,26 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       const initials = getPersonInitials(p.name);
       const heldCount = getHeldBundlesCount(p.name);
       const isSelf = Boolean(currentUser && p.name === currentUser.name);
+      const isProtectedOther = Boolean(p.isProtected && !isSelf);
+
+      let actionsHtml = '';
+      if (isCurrentUserAdmin) {
+        if (isProtectedOther) {
+          actionsHtml = `
+            <div class="person-manage-actions">
+              <span class="person-protected-badge" title="Защищённый аккаунт главного администратора">${svgLock}<span>Защищён</span></span>
+            </div>
+          `;
+        } else {
+          actionsHtml = `
+            <div class="person-manage-actions">
+              <button type="button" class="btn-edit" data-id="${p.id}" title="Редактировать">${svgEdit}</button>
+              <button type="button" class="btn-change-password" data-id="${p.id}" title="Сменить пароль">${svgKey}</button>
+              <button type="button" class="btn-delete" data-id="${p.id}" ${isSelf || p.isProtected ? 'disabled title="Нельзя удалить этот аккаунт"' : 'title="Удалить"'}>${svgTrash}</button>
+            </div>
+          `;
+        }
+      }
 
       item.innerHTML = `
         <span class="person-avatar" style="background: ${tone.bg}; border-color: ${tone.border}; color: ${tone.color};">${escapeHtml(initials)}</span>
@@ -5062,13 +4983,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         <div class="person-manage-details">
           <span class="person-manage-phone">${p.phone ? escapeHtml(p.phone) : '—'}</span>
         </div>
-        ${isCurrentUserAdmin ? `
-        <div class="person-manage-actions">
-          <button type="button" class="btn-edit" data-id="${p.id}" title="Редактировать">${svgEdit}</button>
-          <button type="button" class="btn-change-password" data-id="${p.id}" title="Сменить пароль">${svgKey}</button>
-          <button type="button" class="btn-delete" data-id="${p.id}" ${isSelf ? 'disabled title="Нельзя удалить свой аккаунт"' : 'title="Удалить"'}>${svgTrash}</button>
-        </div>
-        ` : ''}
+        ${actionsHtml}
       `;
       peopleManageList.appendChild(item);
     });
@@ -5253,168 +5168,83 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     const countWord = pluralBundleRu(items.length, 'дом', 'дома', 'домов');
     const pinSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
     const mapSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>';
-    const chatSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
-    const getLiveBundleComment = () => {
-      if (!targetBundleId) return '';
-      const st = state && state.bundles ? state.bundles[targetBundleId] : null;
-      return st && st.comment ? String(st.comment) : '';
-    };
+    bodyEl.innerHTML = `<p class="bundle-houses-subtitle">Эта связка открывает ${items.length} ${countWord} (нажми на дом, чтобы открыть схему):</p>`;
 
-    const canEditNotes = Boolean(targetBundleId && currentUser);
+    items.forEach((h) => {
+      const formattedAddr = formatAddress(h.addr.address);
+      const accessHtml = h.isTkdOnly ? '' : buildAddressCardAccessHtml(h.addr);
+      const tkdHtml = buildInlineEquipmentPillsHtml(h.tkds || [], 6);
 
-    const renderModalBody = (activeEditKey = '') => {
-      const liveComment = getLiveBundleComment();
-      const parsedNotes = parseBundleKeyNotes(liveComment);
-      const noteByKey = new Map(parsedNotes.map((n) => [n.key, n.text]));
-      const generalNote = noteByKey.get('') || '';
+      const row = document.createElement('div');
+      row.className = 'bundle-house-row';
+      row.innerHTML = `
+        <div class="bundle-house-row__top">
+          <span class="bundle-house-row__street">${pinSvg}<span>${escapeHtml(formattedAddr)}</span></span>
+          <button type="button" class="access-search-item__map" title="Открыть на карте" aria-label="Открыть на карте">${mapSvg}</button>
+        </div>
+        ${accessHtml ? `<div class="bundle-house-row__meta">${accessHtml}</div>` : ''}
+        ${tkdHtml ? `<div class="bundle-house-row__meta">${tkdHtml}</div>` : ''}
+      `;
 
-      bodyEl.innerHTML = `<p class="bundle-houses-subtitle">Эта связка открывает ${items.length} ${countWord}. Нажми 💬 у ключа, чтобы оставить заметку, или на дом для схемы:</p>`;
-
-      if (generalNote) {
-        const genBanner = document.createElement('div');
-        genBanner.className = 'bundle-houses-general-note';
-        genBanner.innerHTML = `<span class="bundle-houses-general-note__label">💬 Связка:</span> <span>${escapeHtml(generalNote)}</span>`;
-        bodyEl.appendChild(genBanner);
-      }
-
-      items.forEach((h) => {
-        const formattedAddr = formatAddress(h.addr.address);
-        const accessHtml = buildAddressCardAccessHtml(h.addr);
-        const rowTkds = (h.tkds || []).slice(0, 6);
-        const rowHasNote = rowTkds.some((t) => noteByKey.has(normalizeBundleKeyToken(t.tkd)));
-
-        const tkdHtml = rowTkds.map((t) => {
-          const normKey = normalizeBundleKeyToken(t.tkd);
-          const keyNote = noteByKey.get(normKey) || '';
-          const parsedPlace = parseTkdPlaceInfo(t.place);
-          const lbl = t.entrance ? `${t.tkd} · пд. ${t.entrance}` : t.tkd;
-          const placePart = parsedPlace.shortPlace ? ` <span class="tkd-chip-place tkd-chip-place--${parsedPlace.tier}">${escapeHtml(parsedPlace.shortPlace)}</span>` : '';
-          const notePart = keyNote ? `<span class="bundle-house-key-note-text">${escapeHtml(keyNote)}</span>` : '';
-          const commentBtn = canEditNotes
-            ? `<button type="button" class="bundle-house-key-note-btn${keyNote ? ' has-note' : ''}" data-note-key="${escapeHtml(normKey)}" title="${keyNote ? `Изменить заметку к ключу ${normKey}` : `Добавить заметку к ключу ${normKey}`}">${chatSvg}</button>`
-            : '';
-          return `<span class="bundle-house-key-chip${keyNote ? ' has-note' : ''}">
-            <span class="bundle-house-key-chip__label">${escapeHtml(lbl)}</span>${placePart}${notePart}${commentBtn}
-          </span>`;
-        }).join('');
-
-        const row = document.createElement('div');
-        row.className = 'bundle-house-row' + (rowHasNote ? ' bundle-house-row--has-note' : '');
-        row.innerHTML = `
-          <div class="bundle-house-row__top">
-            <span class="bundle-house-row__street">${pinSvg}<span>${escapeHtml(formattedAddr)}</span></span>
-            <button type="button" class="access-search-item__map" title="Открыть на карте" aria-label="Открыть на карте">${mapSvg}</button>
-          </div>
-          ${accessHtml ? `<div class="bundle-house-row__meta">${accessHtml}</div>` : ''}
-          ${tkdHtml ? `<div class="bundle-house-row__meta bundle-house-row__meta--keys">${tkdHtml}</div>` : ''}
-          <div class="bundle-house-inline-editor" style="display: none;"></div>
-        `;
-
-        const inlineEditorWrap = row.querySelector('.bundle-house-inline-editor');
-        const openKeyNoteEditor = (keyToken) => {
-          if (!inlineEditorWrap || !canEditNotes) return;
-          const existing = noteByKey.get(keyToken) || '';
-          inlineEditorWrap.style.display = 'flex';
-          inlineEditorWrap.innerHTML = `
-            <span class="bundle-house-inline-editor__tag">Ключ ${escapeHtml(keyToken)}</span>
-            <input type="text" class="bundle-house-inline-editor__input" value="${escapeHtml(existing)}" placeholder="Например: пропал, сломан, тугой..." autocomplete="off" />
-            <button type="button" class="bundle-house-inline-editor__save">Ок</button>
-            ${existing ? '<button type="button" class="bundle-house-inline-editor__del" title="Удалить заметку">&times;</button>' : ''}
-          `;
-          const inp = inlineEditorWrap.querySelector('.bundle-house-inline-editor__input');
-          const saveBtn = inlineEditorWrap.querySelector('.bundle-house-inline-editor__save');
-          const delBtn = inlineEditorWrap.querySelector('.bundle-house-inline-editor__del');
-
-          const commitNote = async (val) => {
-            const nextComment = upsertBundleKeyNote(getLiveBundleComment(), keyToken, val);
-            await saveComment(targetBundleId, nextComment);
-            renderModalBody('');
-            showToast(val.trim() ? `Заметка к ключу ${keyToken} сохранена` : `Заметка к ключу ${keyToken} удалена`, 'success');
-          };
-
-          inlineEditorWrap.addEventListener('click', (ev) => ev.stopPropagation());
-          saveBtn?.addEventListener('click', () => commitNote(inp ? inp.value : ''));
-          delBtn?.addEventListener('click', () => commitNote(''));
-          inp?.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter') {
-              ev.preventDefault();
-              commitNote(inp.value);
-            } else if (ev.key === 'Escape') {
-              ev.preventDefault();
-              inlineEditorWrap.style.display = 'none';
-            }
-          });
-          setTimeout(() => inp && inp.focus(), 10);
-        };
-
-        row.querySelectorAll('.bundle-house-key-note-btn').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const k = btn.dataset.noteKey || '';
-            if (k) openKeyNoteEditor(k);
-          });
-        });
-
-        if (activeEditKey && rowTkds.some((t) => normalizeBundleKeyToken(t.tkd) === activeEditKey)) {
-          openKeyNoteEditor(activeEditKey);
-        }
-
-        row.querySelector('.access-search-item__map')?.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (formattedAddr) openAddressMap(formattedAddr);
-        });
-
-        row.querySelectorAll('.address-card__access-item--phone').forEach((link) => {
-          link.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (link.classList.contains('address-card__access-item--multi-phone')) {
-              e.preventDefault();
-              const raw = link.dataset.raw || link.textContent || '';
-              const phones = extractAllAccessPhones(raw);
-              if (phones.length) openPhonePickerModal(raw, phones);
-            }
-          });
-        });
-
-        row.querySelectorAll('.address-card__access-item--code').forEach((codeBtn) => {
-          codeBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const code = codeBtn.dataset.code;
-            if (!code) return;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(code).then(() => showToast(`Скопировано: ${code}`, 'success')).catch(() => {});
-            }
-          });
-        });
-
-        row.addEventListener('click', (e) => {
-          if (e.target.closest('.bundle-house-inline-editor, .bundle-house-key-note-btn, button, a')) return;
-          overlay.style.display = 'none';
-          closeBundleCatalogModal();
-          currentZoneNum = parseInt(h.zoneNum, 10);
-          showZoneAccessView(h.isTkdOnly ? 'tkd' : 'access');
-          requestAnimationFrame(() => {
-            let targetCard = null;
-            if (h.isTkdOnly && h.tkdOnlyKey) {
-              targetCard = Array.from(document.querySelectorAll('#zone-addresses .address-card[data-tkd-key]'))
-                .find((c) => c.dataset.tkdKey === h.tkdOnlyKey) || null;
-            } else {
-              targetCard = document.querySelector(`#zone-addresses .address-card[data-idx="${h.addressIdx}"]`);
-            }
-            if (targetCard) {
-              targetCard.classList.add('expanded');
-              targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              scrollHouseSchemaToFirstTkd(targetCard);
-            }
-          });
-        });
-
-        bodyEl.appendChild(row);
+      row.querySelector('.access-search-item__map')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (formattedAddr) openAddressMap(formattedAddr);
       });
-    };
 
-    renderModalBody();
+      row.querySelectorAll('.tkd-chip--copyable[data-copy-tkd]').forEach((chip) => {
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          copyTextToClipboardWithToast(chip.dataset.copyTkd);
+        });
+      });
+
+      row.querySelectorAll('.address-card__access-item--phone').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (link.classList.contains('address-card__access-item--multi-phone')) {
+            e.preventDefault();
+            const raw = link.dataset.raw || link.textContent || '';
+            const phones = extractAllAccessPhones(raw);
+            if (phones.length) openPhonePickerModal(raw, phones);
+          }
+        });
+      });
+
+      row.querySelectorAll('.address-card__access-item--code').forEach((codeBtn) => {
+        codeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const code = codeBtn.dataset.code;
+          if (!code) return;
+          copyTextToClipboardWithToast(code);
+        });
+      });
+
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('button, a, .tkd-chip--copyable')) return;
+        overlay.style.display = 'none';
+        closeBundleCatalogModal();
+        currentZoneNum = parseInt(h.zoneNum, 10);
+        showZoneAccessView(h.isTkdOnly ? 'tkd' : 'access');
+        requestAnimationFrame(() => {
+          let targetCard = null;
+          if (h.isTkdOnly && h.tkdOnlyKey) {
+            targetCard = Array.from(document.querySelectorAll('#zone-addresses .address-card[data-tkd-key]'))
+              .find((c) => c.dataset.tkdKey === h.tkdOnlyKey) || null;
+          } else {
+            targetCard = document.querySelector(`#zone-addresses .address-card[data-idx="${h.addressIdx}"]`);
+          }
+          if (targetCard) {
+            targetCard.classList.add('expanded');
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            scrollHouseSchemaToFirstTkd(targetCard);
+          }
+        });
+      });
+
+      bodyEl.appendChild(row);
+    });
+
     overlay.style.display = 'flex';
   }
 
@@ -5619,14 +5449,11 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
             }
 
             if (bundleState && bundleState.comment) {
-              const badge = formatKeyboxCommentBadge(bundleState.comment);
-              if (badge.label) {
-                const cEl = document.createElement('div');
-                cEl.className = 'key-hook__comment';
-                cEl.title = badge.tooltip;
-                cEl.textContent = badge.label;
-                tag.appendChild(cEl);
-              }
+              const cEl = document.createElement('div');
+              cEl.className = 'key-hook__comment';
+              cEl.title = bundleState.comment;
+              cEl.textContent = bundleState.comment;
+              tag.appendChild(cEl);
             }
 
             const footer = document.createElement('div');
