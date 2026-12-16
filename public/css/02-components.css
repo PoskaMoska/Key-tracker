@@ -2468,25 +2468,24 @@ body {
 }
 
 .key-hook__addr {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 3px;
+  display: block;
+  text-align: center;
   max-width: 100%;
-  font-size: 0.63rem;
+  font-size: 0.62rem;
+  line-height: 1.18;
   color: #7dd3fc;
-  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
 }
 
 .key-hook__addr-street {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: inline;
+  white-space: normal;
 }
 
 .key-hook__addr-num {
-  flex-shrink: 0;
+  display: inline;
   font-weight: 700;
   color: #e0f2fe;
   white-space: nowrap;
@@ -2624,7 +2623,8 @@ body {
 }
 
 /* === Bundle Houses Modal === */
-#bundle-houses-modal .bundle-houses-modal-card {
+#bundle-houses-modal .bundle-houses-modal-card,
+#single-address-access-modal .bundle-houses-modal-card {
   width: min(500px, calc(100vw - 1.5rem));
   max-height: 82dvh;
   display: flex;
@@ -2636,7 +2636,8 @@ body {
   overflow: hidden;
 }
 
-#bundle-houses-modal .modal-header {
+#bundle-houses-modal .modal-header,
+#single-address-access-modal .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2644,7 +2645,8 @@ body {
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
-#bundle-houses-modal .modal-close {
+#bundle-houses-modal .modal-close,
+#single-address-access-modal .modal-close {
   width: 34px;
   height: 34px;
   border-radius: 10px;
@@ -2660,14 +2662,16 @@ body {
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-#bundle-houses-modal .modal-close:hover {
+#bundle-houses-modal .modal-close:hover,
+#single-address-access-modal .modal-close:hover {
   background: rgba(239, 68, 68, 0.24) !important;
   border-color: rgba(248, 113, 113, 0.55) !important;
   color: #fecaca !important;
   transform: none !important;
 }
 
-#bundle-houses-modal .modal-body {
+#bundle-houses-modal .modal-body,
+#single-address-access-modal .modal-body {
   padding: 0.85rem 1rem 1rem;
   overflow-y: auto;
   display: flex;

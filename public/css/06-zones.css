@@ -4474,14 +4474,6 @@ a.tkd-bundle-pill--taken:hover {
   margin-top: 6px;
 }
 
-.address-card--tkd-only {
-  border-left: 2px solid rgba(245, 158, 11, 0.48);
-}
-
-.access-search-item--tkd-only {
-  border-left: 2px solid rgba(245, 158, 11, 0.5);
-}
-
 .address-card__add-access-btn {
   display: inline-flex;
   align-items: center;
@@ -4784,3 +4776,40 @@ a.tkd-bundle-pill--taken:hover {
   }
 }
 
+
+/* Pin #zone-access-modal to top ONLY while typing in #zone-modal-search on mobile (keeps modal centered otherwise) */
+@media (max-width: 640px) {
+  #zone-access-modal.modal-overlay.is-searching-mobile,
+  #zone-access-modal.modal-overlay:has(#zone-modal-search:focus) {
+    align-items: flex-start !important;
+    padding-top: calc(8px + var(--safe-top)) !important;
+    padding-bottom: 8px !important;
+  }
+  #zone-access-modal.modal-overlay.is-searching-mobile .zone-modal,
+  #zone-access-modal.modal-overlay:has(#zone-modal-search:focus) .zone-modal {
+    max-height: calc(100dvh - 16px - var(--safe-top)) !important;
+  }
+}
+
+/* Subtle "Добавить доступ" pill on TKD-only houses in Access search */
+.access-search-add-access-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+  color: #6ee7b7;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.access-search-add-access-pill:hover {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.75);
+  color: #d1fae5;
+}
