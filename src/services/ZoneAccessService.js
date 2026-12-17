@@ -11,6 +11,14 @@ class ZoneAccessService {
 
   static async getAllMerged() {
     const savedData = await ZoneAccess.getAll();
+    const hasSavedEntries = Object.values(savedData || {}).some(
+      (entries) => Array.isArray(entries) && entries.length > 0
+    );
+
+    if (hasSavedEntries) {
+      return this.deduplicateAllZones(savedData);
+    }
+
     let importedData = {};
 
     try {
@@ -20,11 +28,12 @@ class ZoneAccessService {
       importedData = {};
     }
 
-    return this.mergeZoneAccessData(importedData, savedData);
+    return this.deduplicateAllZones(this.mergeZoneAccessData(importedData, savedData));
   }
 
   static async replaceAll(data, user = null) {
-    const withAudit = await this.applyAuditMetadata(data, user);
+    const deduplicated = this.deduplicateAllZones(data);
+    const withAudit = await this.applyAuditMetadata(deduplicated, user);
     return ZoneAccess.replaceAll(withAudit);
   }
 
@@ -293,14 +302,27 @@ class ZoneAccessService {
         return;
       }
 
-      const exists = result.some((current) => {
-        return String(current.entrance || '').trim() === normalized.entrance &&
-          String(current.tkd || '').trim() === normalized.tkd &&
-          String(current.place || '').trim() === normalized.place;
+      const existsIdx = result.findIndex((current) => {
+        const curEnt = String(current.entrance || '').trim();
+        const curTkd = String(current.tkd || '').trim().toLowerCase();
+        const curPlace = String(current.place || '').trim().toLowerCase();
+        const normTkd = normalized.tkd.toLowerCase();
+        const normPlace = normalized.place.toLowerCase();
+
+        if (curTkd && normTkd && curTkd === normTkd && curEnt === normalized.entrance) {
+          return true;
+        }
+        return curEnt === normalized.entrance && curTkd === normTkd && curPlace === normPlace;
       });
 
-      if (!exists) {
+      if (existsIdx < 0) {
         result.push(normalized);
+      } else {
+        const cur = result[existsIdx];
+        const curPlace = String(cur.place || '').trim();
+        if ((!curPlace || curPlace.includes('\ufffd')) && normalized.place && !normalized.place.includes('\ufffd')) {
+          cur.place = normalized.place;
+        }
       }
     });
     return result;
@@ -309,6 +331,193 @@ class ZoneAccessService {
   static getAddressKey(address) {
     return String(address || '').trim().toLowerCase();
   }
+
+  static normalizeCyrillicText(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/[іїйы]/g, 'и')
+      .replace(/[єёэ]/g, 'е')
+      .replace(/ґ/g, 'г')
+      .replace(/[ьъ'’ʼ`"\ufffd]/g, '')
+      .replace(/[-–—]/g, ' ')
+      .replace(/[,.;:!?()]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  static getCanonicalAddressKeyForDedup(rawAddress) {
+    const cleaned = String(rawAddress || '')
+      .trim()
+      .replace(/\[[^\]]*\]/g, '')
+      .replace(/^(?:вул\.?|ул\.?|улица|вулиця|проспект|просп\.?|пр-т\.?|пр\.?|бульвар|бульв\.?|бул\.?|б-р\.?|б\.|провулок|пров\.?|пер\.?|переулок|площа|площадь|пл\.?)\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!cleaned) return '';
+    // Do not auto-merge multi-house labels on save unless identical; check single-house match
+    const multiMatch = cleaned.match(/^(.*?)[,\s]+(\d+(?:\s*\/\s*\d+)?[а-яА-ЯіїєґІЇЄҐa-zA-Z]*(?:\s*,\s*\d+(?:\s*\/\s*\d+)?[а-яА-ЯіїєґІЇЄҐa-zA-Z]*)+)$/);
+    if (multiMatch) {
+      return `multi::${this.normalizeCyrillicText(cleaned)}`;
+    }
+
+    const m = cleaned.match(/^(.*?)[,\s]+(\d+)\s*(?:\/\s*(\d+))?\s*([а-яА-ЯіїєґІЇЄҐa-zA-Z]*)$/);
+    if (!m || !m[1].trim()) {
+      return this.normalizeCyrillicText(cleaned);
+    }
+
+    let streetBase = this.normalizeCyrillicText(m[1])
+      .replace(/^(?:б|в|г|к|м|с|о|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
+      .replace(/^30\s*(?:рокив|риччя|лет)\s+/, '')
+      .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала)\s+/, '')
+      .replace(/\s+(?:маршала|олександра|александра|ивана)$/u, '')
+      .replace(/(^|\s)днепр([ау]?)(?=\s|$)/g, '$1днипр$2')
+      .replace(/(^|\s)иленк([ао]?)(?=\s|$)/g, '$1илленк$2')
+      .replace(/([а-яa-z]{4,})[ао]$/u, '$1')
+      .trim();
+
+    if (STREET_ALIAS_CANON_MAP.has(streetBase)) {
+      streetBase = STREET_ALIAS_CANON_MAP.get(streetBase);
+    }
+
+    const num = parseInt(m[2], 10);
+    const sub = m[3] ? parseInt(m[3], 10) : 0;
+    const suffix = this.normalizeCyrillicText(m[4] || '');
+    return `${streetBase}::${num}::${sub}::${suffix}`;
+  }
+
+  static mergeCodes(leftCode, rightCode) {
+    const a = String(leftCode || '').trim();
+    const b = String(rightCode || '').trim();
+    if (!a) return b;
+    if (!b) return a;
+    if (a.toLowerCase() === b.toLowerCase() || a.toLowerCase().includes(b.toLowerCase())) return a;
+    if (b.toLowerCase().includes(a.toLowerCase())) return b;
+    return `${a}; ${b}`;
+  }
+
+  static scoreAddressCleanliness(entry) {
+    const addr = String((entry && entry.address) || '');
+    let score = 0;
+    if (!addr.includes('\ufffd')) score += 100;
+    if (/[іїєґІЇЄҐ]/.test(addr)) score += 5;
+    if (Array.isArray(entry && entry.tkdEntries) && entry.tkdEntries.length > 0) score += 2;
+    return score;
+  }
+
+  static deduplicateZoneList(entries) {
+    const list = Array.isArray(entries) ? entries : [];
+    const result = [];
+    const byCanon = new Map();
+
+    list.forEach((raw) => {
+      const normalized = this.normalizeEntry(raw);
+      if (!normalized.address) return;
+
+      let canonKey = this.getCanonicalAddressKeyForDedup(normalized.address) || this.getAddressKey(normalized.address);
+      let existing = byCanon.get(canonKey);
+
+      // Если в адресе есть битый символ UTF-8 (\ufffd), пробуем сопоставить по общим ТКД в этой же зоне
+      if (!existing && normalized.address.includes('\ufffd') && normalized.tkdEntries.length) {
+        const normTkds = new Set(normalized.tkdEntries.map((t) => String(t.tkd || '').trim().toLowerCase()).filter(Boolean));
+        existing = result.find((cand) => !cand.address.includes('\ufffd') && (cand.tkdEntries || []).some((t) => normTkds.has(String(t.tkd || '').trim().toLowerCase())));
+      }
+      if (!existing && !normalized.address.includes('\ufffd') && normalized.tkdEntries.length) {
+        const normTkds = new Set(normalized.tkdEntries.map((t) => String(t.tkd || '').trim().toLowerCase()).filter(Boolean));
+        const brokenMatch = result.find((cand) => cand.address.includes('\ufffd') && (cand.tkdEntries || []).some((t) => normTkds.has(String(t.tkd || '').trim().toLowerCase())));
+        if (brokenMatch) {
+          byCanon.set(canonKey, brokenMatch);
+          existing = brokenMatch;
+        }
+      }
+
+      if (!existing) {
+        byCanon.set(canonKey, normalized);
+        result.push(normalized);
+        return;
+      }
+
+      if (this.scoreAddressCleanliness(normalized) > this.scoreAddressCleanliness(existing)) {
+        existing.address = normalized.address;
+      }
+      existing.code = this.mergeCodes(existing.code, normalized.code);
+      existing.notes = this.mergeStringLists(existing.notes, normalized.notes);
+      existing.tkdEntries = this.mergeTkdLists(existing.tkdEntries, normalized.tkdEntries);
+      if (!Number.isFinite(existing.lat) && Number.isFinite(normalized.lat) && Number.isFinite(normalized.lng)) {
+        existing.lat = normalized.lat;
+        existing.lng = normalized.lng;
+      }
+      if (!Array.isArray(existing.polygon) && Array.isArray(normalized.polygon) && normalized.polygon.length >= 3) {
+        existing.polygon = normalized.polygon;
+      }
+    });
+
+    return result;
+  }
+
+  static deduplicateAllZones(data) {
+    const source = data && typeof data === 'object' ? data : {};
+    const out = {};
+    Object.entries(source).forEach(([zoneNum, entries]) => {
+      if (!Array.isArray(entries)) return;
+      out[String(zoneNum)] = this.deduplicateZoneList(entries);
+    });
+    return out;
+  }
 }
+
+const STREET_ALIAS_CANON_MAP = (() => {
+  const norm = (s) => ZoneAccessService.normalizeCyrillicText(s)
+    .replace(/^(?:б|в|г|к|м|с|о|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
+    .replace(/^30\s*(?:рокив|риччя|лет)\s+/, '')
+    .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала)\s+/, '')
+    .replace(/\s+(?:маршала|олександра|александра|ивана)$/u, '')
+    .replace(/([а-яa-z]{4,})[ао]$/u, '$1')
+    .trim();
+
+  const uniquePairs = [
+    ['перемоги', '30-річчя перемоги'],
+    ['героїв майдану', 'гайдара'],
+    ['прикордонника лазаренка', 'ярославська'],
+    ['припортова', 'героїв сталінграда'],
+    ['нижня горова', 'калініна'],
+    ['кривалівська', 'паризької комуни'],
+    ['олени теліги', 'конєва'],
+    ['віталія вергая', 'батицького маршала'],
+    ['володимира великого', 'гагаріна'],
+    ['митницька', 'піонерська'],
+    ['надпільна', 'ільїна'],
+    ['небесної сотні', 'леніна'],
+    ['верхня горова', 'фрунзе'],
+    ['новопречистенська', 'сєдова'],
+    ['юрія іллєнка', 'горького'],
+    ['захисників україни', 'гостромогильна'],
+    ['сергія амброса', 'орджонікідзе'],
+    ['олександра маламужа', 'невського олександра'],
+    ['максима залізняка', 'громова'],
+    ['євгена кухарця', 'красовського маршала'],
+    ['кобзарська', 'вербовецького'],
+    ['сінна', 'добровольського'],
+    ["солом'янська", 'толстого'],
+    ['нарбутівська', 'петровського'],
+    ['гетьмана сагайдачного', 'ватутіна'],
+    ['петра дорошенка', 'пацаєва'],
+    ['симиренківська', 'рябоконя'],
+    ['грушевського', 'котовського'],
+    ['праведниці шулежко', 'пушкіна'],
+    ['анатолія лупиноса', 'радянська'],
+    ['мазепи івана', 'чайковського'],
+    ["в'ячеслава галви", 'руднєва'],
+  ];
+  const map = new Map();
+  uniquePairs.forEach(([a, b]) => {
+    const ka = norm(a);
+    const kb = norm(b);
+    if (ka && kb) {
+      map.set(ka, ka);
+      map.set(kb, ka);
+    }
+  });
+  return map;
+})();
 
 module.exports = ZoneAccessService;

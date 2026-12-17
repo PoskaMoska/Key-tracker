@@ -84,11 +84,13 @@ class ZoneAccess {
       notes: notes
         .map((note) => String(note || '').trim())
         .filter(Boolean),
-      tkdEntries: tkdEntries.map((tkdEntry) => ({
-        entrance: String((tkdEntry && tkdEntry.entrance) || '').trim(),
-        tkd: String((tkdEntry && tkdEntry.tkd) || '').trim(),
-        place: String((tkdEntry && tkdEntry.place) || '').trim()
-      })),
+      tkdEntries: tkdEntries
+        .map((tkdEntry) => ({
+          entrance: String((tkdEntry && tkdEntry.entrance) || '').trim(),
+          tkd: String((tkdEntry && tkdEntry.tkd) || '').trim(),
+          place: String((tkdEntry && tkdEntry.place) || '').trim()
+        }))
+        .filter((tkdEntry) => tkdEntry.entrance || tkdEntry.tkd || tkdEntry.place),
       audit: this.normalizeAudit(safeEntry.audit)
     };
 

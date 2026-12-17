@@ -1754,7 +1754,7 @@ function getAccessAuditLogItems() {
 
    function stripStreetInitials(streetStr) {
      return String(streetStr || '')
-       .replace(/(?:^|\s)[а-яіїєґa-z]\.?(?=\s|$)/gi, ' ')
+       .replace(/(?:^|\s)[а-яіїєґa-z]\.(?=\s|$|[а-яіїєґa-z])|(?:^|\s)[а-яіїєґa-z](?=\s|$)/gi, ' ')
        .replace(/\s+/g, ' ')
        .trim();
    }
@@ -1768,9 +1768,16 @@ function getAccessAuditLogItems() {
      if (!normA || !normB) return false;
      if (normA === normB) return true;
 
+     // Проверяем канонические ключи (учитывает несколько домов через запятую, 36 переименованных улиц, инициалы и сокращения)
+     const keysA = expandAddressCanonKeys(a);
+     const keysB = expandAddressCanonKeys(b);
+     if (keysA.length && keysB.length && keysA.some((k) => keysB.includes(k))) {
+       return true;
+     }
+
      const houseA = extractHouseNumberKey(a);
      const houseB = extractHouseNumberKey(b);
-     if (houseA !== houseB) return false;
+     if (!houseA || houseA !== houseB) return false;
 
      const streetA = stripStreetInitials(extractStreetOnly(a)) || extractStreetOnly(a);
      const streetB = stripStreetInitials(extractStreetOnly(b)) || extractStreetOnly(b);
