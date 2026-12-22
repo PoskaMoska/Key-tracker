@@ -2914,6 +2914,96 @@ body {
   animation: none;
 }
 
+/* ===== App update available floating banner ===== */
+.app-update-banner {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 0.55rem 0.7rem 0.55rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: linear-gradient(135deg, rgba(11, 23, 42, 0.97) 0%, rgba(15, 38, 66, 0.97) 100%);
+  color: #e0f2fe;
+  font-size: 0.84rem;
+  font-weight: 500;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.app-update-banner__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+  flex-shrink: 0;
+  animation: offlineDotPulse 1.8s ease-in-out infinite;
+}
+
+.app-update-banner__text {
+  white-space: nowrap;
+}
+
+.app-update-banner__btn {
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.34rem 0.72rem;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.app-update-banner__btn:hover {
+  background: rgba(56, 189, 248, 0.34);
+  border-color: rgba(125, 211, 252, 0.8);
+}
+
+.app-update-banner__btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.app-update-banner__close {
+  border: none;
+  background: transparent;
+  color: rgba(186, 230, 253, 0.65);
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 0.15rem 0.3rem;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.app-update-banner__close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 480px) {
+  .app-update-banner {
+    gap: 8px;
+    padding: 0.5rem 0.55rem 0.5rem 0.75rem;
+    font-size: 0.8rem;
+  }
+  .app-update-banner__text {
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
 /* Exact 10-row list height, flush filter chips, and non-truncated TKD numbers in #bundle-catalog-modal */
 @media (max-width: 640px) {
   #bundle-modal-filter-chips {

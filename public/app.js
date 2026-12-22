@@ -3430,6 +3430,46 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
   
   // Auth state
   
+  // Отслеживание актуальной версии сайта (SSE /health / Service Worker)
+  let initialServerAppVersion = null;
+  let dismissedAppUpdateKey = null;
+  let lastAppVersionCheckAt = 0;
+
+  function showAppUpdateBanner(reasonKey = 'update') {
+    const bannerEl = document.getElementById('app-update-banner');
+    if (!bannerEl) return;
+    if (dismissedAppUpdateKey && dismissedAppUpdateKey === reasonKey) return;
+    bannerEl.dataset.updateKey = reasonKey;
+    bannerEl.style.display = 'flex';
+  }
+
+  function handleServerAppVersion(rawVersion) {
+    const ver = String(rawVersion || '').trim();
+    if (!ver) return;
+    if (!initialServerAppVersion) {
+      initialServerAppVersion = ver;
+      return;
+    }
+    if (ver !== initialServerAppVersion) {
+      showAppUpdateBanner(ver);
+    }
+  }
+
+  async function checkServerAppVersion(force = false) {
+    if (!navigator.onLine) return;
+    const now = Date.now();
+    if (!force && now - lastAppVersionCheckAt < 30000) return;
+    lastAppVersionCheckAt = now;
+    try {
+      const res = await fetch(API_BASE + '/health', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data && data.version) {
+        handleServerAppVersion(data.version);
+      }
+    } catch (_) {}
+  }
+
   // SSE for real-time updates
   let eventSource = null;
 
@@ -3442,6 +3482,9 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       const data = JSON.parse(event.data);
       zones = data.zones || [];
       state = data.state || {};
+      if (data.appVersion) {
+        handleServerAppVersion(data.appVersion);
+      }
       if (data.zoneAccessVersion) {
         if (lastKnownZoneAccessVersion !== null && data.zoneAccessVersion !== lastKnownZoneAccessVersion) {
           if (Date.now() - lastLocalZoneAccessSaveAt > 2500) {
@@ -3456,6 +3499,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
 
   // Подключаем SSE при загрузке
   connectSSE();
+  checkServerAppVersion(true);
 
   // Auth functions
 
@@ -9524,14 +9568,72 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       });
     });
 
+    // Кнопки баннера обновления сайта
+    const appUpdateBannerEl = document.getElementById('app-update-banner');
+    const btnAppUpdateReload = document.getElementById('btn-app-update-reload');
+    const btnAppUpdateDismiss = document.getElementById('btn-app-update-dismiss');
+    let swRegistrationRef = null;
+
+    if (btnAppUpdateDismiss && appUpdateBannerEl) {
+      btnAppUpdateDismiss.addEventListener('click', () => {
+        dismissedAppUpdateKey = appUpdateBannerEl.dataset.updateKey || 'dismissed';
+        appUpdateBannerEl.style.display = 'none';
+      });
+    }
+
+    if (btnAppUpdateReload) {
+      btnAppUpdateReload.addEventListener('click', async () => {
+        btnAppUpdateReload.disabled = true;
+        btnAppUpdateReload.textContent = 'Обновляю...';
+        try {
+          if (swRegistrationRef && swRegistrationRef.waiting) {
+            swRegistrationRef.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(
+              keys.filter((k) => k.startsWith('key-tracker-shell-')).map((k) => caches.delete(k))
+            );
+          }
+          if (swRegistrationRef) {
+            await swRegistrationRef.update().catch(() => {});
+          }
+        } catch (_) {}
+        window.location.reload();
+      });
+    }
+
     // Register service worker for push notifications & offline cache
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch((e) => {
+      const hadSwControllerAtBoot = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        swRegistrationRef = reg;
+        if (hadSwControllerAtBoot && reg.waiting) {
+          showAppUpdateBanner('sw-waiting');
+        }
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && hadSwControllerAtBoot) {
+              showAppUpdateBanner('sw-installed');
+            }
+          });
+        });
+        reg.update().catch(() => {});
+      }).catch((e) => {
         console.error('SW registration error:', e);
+      });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadSwControllerAtBoot) {
+          showAppUpdateBanner('sw-controller');
+        }
       });
       navigator.serviceWorker.addEventListener('message', (event) => {
         if (event.data && event.data.type === 'OPEN_MY_KEYS') {
           openMyKeysCard();
+        } else if (event.data && event.data.type === 'SW_UPDATED' && hadSwControllerAtBoot) {
+          showAppUpdateBanner(event.data.cache || 'sw-updated');
         }
       });
     }
@@ -9568,14 +9670,20 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
     window.addEventListener('offline', () => updateOfflineBanner(false));
     window.addEventListener('online', () => {
       updateOfflineBanner(true);
+      checkServerAppVersion(true);
+      if (swRegistrationRef) swRegistrationRef.update().catch(() => {});
       if (authToken) {
         load();
         loadZoneAccessDataFromServer();
       }
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && navigator.onLine && authToken) {
-        loadZoneAccessDataFromServer();
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        checkServerAppVersion(false);
+        if (swRegistrationRef) swRegistrationRef.update().catch(() => {});
+        if (authToken) {
+          loadZoneAccessDataFromServer();
+        }
       }
     });
 

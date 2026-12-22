@@ -49,7 +49,7 @@ async function sendSSEUpdate() {
 
   const state = await KeyService.getState();
   const zones = getDefaultZones();
-  const data = JSON.stringify({ zones, state, zoneAccessVersion });
+  const data = JSON.stringify({ zones, state, zoneAccessVersion, appVersion: APP_VERSION });
 
   sseClients.forEach((client) => {
     try {
@@ -97,7 +97,13 @@ function serveStaticFile(req, res) {
 
     const ext = path.extname(filePath);
     const contentType = MIME[ext] || 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': contentType });
+    const headers = { 'Content-Type': contentType };
+    if (urlPath === '/sw.js' || ext === '.html') {
+      headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+    } else if (ext === '.js' || ext === '.css' || ext === '.json') {
+      headers['Cache-Control'] = 'no-cache, must-revalidate';
+    }
+    res.writeHead(200, headers);
     res.end(data);
   });
 }

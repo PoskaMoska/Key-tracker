@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'key-tracker-shell-v8';
+const SHELL_CACHE = 'key-tracker-shell-v9';
 const API_CACHE = 'key-tracker-api-v1';
 
 const SHELL_ASSETS = [
@@ -30,21 +30,44 @@ const CACHEABLE_API_PATHS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
+      .then((cache) => Promise.all(
+        SHELL_ASSETS.map((assetUrl) =>
+          fetch(assetUrl, { cache: 'no-cache' })
+            .then((res) => (res && res.ok ? cache.put(assetUrl, res) : null))
+            .catch(() => {})
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
+  let removedOldShellCache = false;
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(
-        keys
-          .filter((k) => k !== SHELL_CACHE && k !== API_CACHE)
-          .map((k) => caches.delete(k))
-      ))
+      .then((keys) => {
+        const obsolete = keys.filter((k) => k !== SHELL_CACHE && k !== API_CACHE);
+        removedOldShellCache = obsolete.some((k) => k.startsWith('key-tracker-shell-'));
+        return Promise.all(obsolete.map((k) => caches.delete(k)));
+      })
       .then(() => clients.claim())
+      .then(() => {
+        if (!removedOldShellCache) return;
+        return clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+          clientList.forEach((client) => {
+            try {
+              client.postMessage({ type: 'SW_UPDATED', cache: SHELL_CACHE });
+            } catch (_) {}
+          });
+        });
+      })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -78,7 +101,7 @@ self.addEventListener('fetch', (event) => {
   // Same-origin static assets & HTML navigation: Network-first with cache fallback
   if (url.origin === self.location.origin && !url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
