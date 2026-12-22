@@ -35,6 +35,12 @@ const MIME = {
 const sseClients = new Set();
 let sseInterval = null;
 let startedServer = null;
+let zoneAccessVersion = Date.now();
+
+function bumpZoneAccessVersion() {
+  zoneAccessVersion = Date.now();
+  return zoneAccessVersion;
+}
 
 async function sendSSEUpdate() {
   if (sseClients.size === 0) {
@@ -43,7 +49,7 @@ async function sendSSEUpdate() {
 
   const state = await KeyService.getState();
   const zones = getDefaultZones();
-  const data = JSON.stringify({ zones, state });
+  const data = JSON.stringify({ zones, state, zoneAccessVersion });
 
   sseClients.forEach((client) => {
     try {
@@ -172,8 +178,15 @@ function matchRoute(pathname, method) {
       // Dynamic route for getting password, matched below
     'GET /api/zone-access': withErrorHandling(requireAuth(authenticate, handleGetZoneAccess)),
     'GET /api/zone-access/full': withErrorHandling(requireAuth(authenticate, handleGetZoneAccessFull)),
-    'PUT /api/zone-access': withErrorHandling(requireRole(checkRole, ['ADMIN'], handleReplaceZoneAccess)),
-    'POST /api/zone-access/geocode': withErrorHandling(requireAuth(authenticate, handleGeocodeAddress)),
+    'PUT /api/zone-access': withErrorHandling(requireRole(checkRole, ['ADMIN'], withSSEBroadcast(async (req, res, user) => {
+      await handleReplaceZoneAccess(req, res, user);
+      bumpZoneAccessVersion();
+    }))),
+    'POST /api/zone-access/geocode': withErrorHandling(requireAuth(authenticate, async (req, res, user) => {
+      await handleGeocodeAddress(req, res, user);
+      bumpZoneAccessVersion();
+      sendSSEUpdate().catch(() => {});
+    })),
     'POST /api/voice/parse': withErrorHandling(requireAuth(authenticate, handleParseVoice)),
     'POST /api/voice/keys-parse': withErrorHandling(requireAuth(authenticate, handleParseKeyVoice)),
     'GET /api/botdata/stats': withErrorHandling(requireAuth(authenticate, botdataRoutes)),

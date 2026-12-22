@@ -59,6 +59,38 @@ class ZoneAccess {
     return normalized;
   }
 
+  async upsertZones(data) {
+    const normalized = this.normalizeAll(data);
+    const entriesList = Object.entries(normalized);
+    if (!entriesList.length) {
+      return this.getAll();
+    }
+
+    if (!database.isPostgreSQL()) {
+      this.memoryData = { ...this.memoryData, ...normalized };
+      return this.getAll();
+    }
+
+    await database.query('BEGIN');
+    try {
+      for (const [zoneNum, entries] of entriesList) {
+        await database.query(
+          `INSERT INTO zone_access (zone_num, entries)
+           VALUES ($1, $2::jsonb)
+           ON CONFLICT (zone_num) DO UPDATE SET entries = EXCLUDED.entries`,
+          [zoneNum, JSON.stringify(entries)]
+        );
+      }
+
+      await database.query('COMMIT');
+    } catch (error) {
+      await database.query('ROLLBACK');
+      throw error;
+    }
+
+    return this.getAll();
+  }
+
   normalizeAll(data) {
     const normalized = {};
     const source = data && typeof data === 'object' ? data : {};
@@ -69,6 +101,38 @@ class ZoneAccess {
     }
 
     return normalized;
+  }
+
+  async upsertZones(data) {
+    const normalized = this.normalizeAll(data);
+    const entriesList = Object.entries(normalized);
+    if (!entriesList.length) {
+      return this.getAll();
+    }
+
+    if (!database.isPostgreSQL()) {
+      this.memoryData = { ...this.memoryData, ...normalized };
+      return this.getAll();
+    }
+
+    await database.query('BEGIN');
+    try {
+      for (const [zoneNum, entries] of entriesList) {
+        await database.query(
+          `INSERT INTO zone_access (zone_num, entries)
+           VALUES ($1, $2::jsonb)
+           ON CONFLICT (zone_num) DO UPDATE SET entries = EXCLUDED.entries`,
+          [zoneNum, JSON.stringify(entries)]
+        );
+      }
+
+      await database.query('COMMIT');
+    } catch (error) {
+      await database.query('ROLLBACK');
+      throw error;
+    }
+
+    return this.getAll();
   }
 
   normalizeEntry(entry) {
@@ -122,6 +186,38 @@ class ZoneAccess {
     }
 
     return normalized;
+  }
+
+  async upsertZones(data) {
+    const normalized = this.normalizeAll(data);
+    const entriesList = Object.entries(normalized);
+    if (!entriesList.length) {
+      return this.getAll();
+    }
+
+    if (!database.isPostgreSQL()) {
+      this.memoryData = { ...this.memoryData, ...normalized };
+      return this.getAll();
+    }
+
+    await database.query('BEGIN');
+    try {
+      for (const [zoneNum, entries] of entriesList) {
+        await database.query(
+          `INSERT INTO zone_access (zone_num, entries)
+           VALUES ($1, $2::jsonb)
+           ON CONFLICT (zone_num) DO UPDATE SET entries = EXCLUDED.entries`,
+          [zoneNum, JSON.stringify(entries)]
+        );
+      }
+
+      await database.query('COMMIT');
+    } catch (error) {
+      await database.query('ROLLBACK');
+      throw error;
+    }
+
+    return this.getAll();
   }
 
   normalizeAudit(audit) {

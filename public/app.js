@@ -261,6 +261,7 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
 
    // Store current form mode for cancel functionality
    let currentFormMode = { addNew: false, editIdx: -1 };
+   let returnToSearchAfterZoneEdit = false;
 
    // Address/TKD search state
    let addressSearchQuery = '';
@@ -298,6 +299,9 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
     });
   }
 
+  let lastKnownZoneAccessVersion = null;
+  let lastLocalZoneAccessSaveAt = 0;
+
   async function loadZoneAccessDataFromServer() {
     if (!authToken) {
       return;
@@ -319,13 +323,22 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       console.log('Zone access data loaded from server:', zoneAccessData);
       updateZoneButtonCounts();
       renderBundleSelect();
+      renderAccessAdminLog();
+      if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
+        renderAccessAddressSearchResults();
+      }
+      const zoneModal = document.getElementById('zone-access-modal');
+      const editFormEl = document.getElementById('zone-edit-form');
+      if (zoneModal && zoneModal.style.display && zoneModal.style.display !== 'none' && (!editFormEl || editFormEl.style.display === 'none') && currentZoneNum) {
+        showZoneAccessView();
+      }
       if (selectedPerson) renderViewPanel();
     } catch (error) {
       console.error('Error loading zone access data from server:', error);
     }
   }
 
-  function saveZoneAccessData() {
+  async function saveZoneAccessData(targetZones = null) {
     updateZoneButtonCounts();
     try {
       localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
@@ -334,20 +347,68 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       console.error('Error saving zone access data:', e);
     }
 
-    if (authToken) {
-      fetch(API_BASE + '/api/zone-access', {
+    if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
+      renderAccessAddressSearchResults();
+    }
+
+    if (!authToken) {
+      renderAccessAdminLog();
+      return false;
+    }
+
+    let payload = zoneAccessData;
+    const zoneList = Array.isArray(targetZones) ? targetZones.map((z) => String(z || '').trim()).filter(Boolean) : [];
+    if (zoneList.length) {
+      const partialZones = {};
+      zoneList.forEach((z) => {
+        partialZones[z] = Array.isArray(zoneAccessData[z]) ? zoneAccessData[z] : [];
+      });
+      payload = { partial: true, zones: partialZones };
+    }
+
+    lastLocalZoneAccessSaveAt = Date.now();
+    try {
+      const response = await fetch(API_BASE + '/api/zone-access', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ' + authToken,
         },
-        body: JSON.stringify(zoneAccessData),
-      }).catch((error) => {
-        console.error('Error saving zone access data to server:', error);
+        body: JSON.stringify(payload),
       });
-    }
 
-    renderAccessAdminLog();
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        if (response.status === 403) {
+          showToast('Нет прав для изменения доступа (только админ)', 'error');
+        } else if (response.status === 401) {
+          showToast('Сессия истекла — войди заново', 'error');
+        } else {
+          showToast(errData.error || 'Не удалось сохранить изменения на сервере', 'error');
+        }
+        await loadZoneAccessDataFromServer();
+        return false;
+      }
+
+      const result = await response.json().catch(() => null);
+      if (result && result.data && typeof result.data === 'object') {
+        Object.keys(zoneAccessData).forEach((key) => delete zoneAccessData[key]);
+        Object.assign(zoneAccessData, result.data);
+        try {
+          localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
+        } catch (_) {}
+        updateZoneButtonCounts();
+        if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
+          renderAccessAddressSearchResults();
+        }
+      }
+      renderAccessAdminLog();
+      return true;
+    } catch (error) {
+      console.error('Error saving zone access data to server:', error);
+      showToast('Ошибка сети: не сохранено на сервере', 'error');
+      return false;
+    }
   }
 
   function exportZoneAccessData() {
@@ -2898,7 +2959,8 @@ function showValidationErrors(errors, options = {}) {
      if (zoneFooter) zoneFooter.style.display = 'flex';
   }
 
-   function showZoneAccessEdit(addNew = false, editIdx = -1) {
+   function showZoneAccessEdit(addNew = false, editIdx = -1, { returnToSearch = false } = {}) {
+     returnToSearchAfterZoneEdit = Boolean(returnToSearch);
      const zoneModalCard = document.querySelector('#zone-access-modal .zone-modal');
      if (zoneModalCard) zoneModalCard.classList.toggle('zone-modal--compact', Boolean(addNew));
      const modeBarEl = document.getElementById('zone-access-mode-bar');
@@ -2937,9 +2999,9 @@ const addresses = zoneAccessData[currentZoneNum] || [];
       if (titleEl) titleEl.textContent = addNew ? 'Добавить адрес' : 'Редактировать';
       if (addrInputEl) addrInputEl.value = addr ? addr.address : '';
       if (codeInputEl) {
-        const codeValue = addr ? (addr.code || '') : '';
-        const notesValue = (addr && Array.isArray(addr.notes) && addr.notes.length > 0) ? addr.notes[0] : '';
-        codeInputEl.value = codeValue || notesValue || '';
+        const accessItemsList = addr ? getAddressAccessItems(addr) : [];
+        const codeValue = addr ? String(addr.code || '').trim() : '';
+        codeInputEl.value = accessItemsList.length ? accessItemsList.join('; ') : codeValue;
       }
      if (idxInputEl) idxInputEl.value = editIdx >= 0 ? editIdx : '';
 
@@ -2951,9 +3013,12 @@ const addresses = zoneAccessData[currentZoneNum] || [];
        zoneFormVoiceBtnEl.style.display = editIdx >= 0 ? 'none' : 'inline-flex';
      }
 
-     if (editIdx >= 0 && addr && addr.tkdEntries && addr.tkdEntries.length) {
+     const tkdEntriesForForm = (editIdx >= 0 && addr)
+       ? ((Array.isArray(addr.tkdEntries) && addr.tkdEntries.length) ? addr.tkdEntries : getDisplayTkdEntries(addr))
+       : [];
+     if (editIdx >= 0 && tkdEntriesForForm.length) {
        if (tkdContainer) {
-         mountTkdFormRows(tkdContainer, addr.tkdEntries);
+         mountTkdFormRows(tkdContainer, tkdEntriesForForm);
        }
      } else if (tkdContainer) {
        tkdContainer.innerHTML = '';
@@ -2995,6 +3060,12 @@ if (editFormEl) editFormEl.style.display = 'flex';
    if (btnCancelEdit) {
      btnCancelEdit.addEventListener('click', (e) => {
        e.stopPropagation();
+       if (returnToSearchAfterZoneEdit) {
+         returnToSearchAfterZoneEdit = false;
+         const zoneModal = document.getElementById('zone-access-modal');
+         if (zoneModal) zoneModal.style.display = 'none';
+         return;
+       }
        showZoneAccessView();
      });
    }
@@ -3173,16 +3244,37 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
        zoneAccessData[currentZoneNum].push(addrData);
      }
 
-     // Save to localStorage
-     saveZoneAccessData();
+     // Save to localStorage & server (scoped to current zone)
+     const targetZoneStr = String(currentZoneNum);
+     const savePromise = saveZoneAccessData([targetZoneStr]);
      if (typeof window.syncNewAccessAddressToMap === 'function') {
        window.syncNewAccessAddressToMap(currentZoneNum, addrData);
      }
 
-        showToast('Сохранено');
-
-      // Return to address list after save
-      showZoneAccessView();
+      // Если редактирование открыли прямо из поиска — закрываем модалку и сразу обновляем карточку в поиске
+      const shouldReturnToSearch = returnToSearchAfterZoneEdit;
+      returnToSearchAfterZoneEdit = false;
+      const zoneModal = document.getElementById('zone-access-modal');
+      if (shouldReturnToSearch) {
+        if (zoneModal) zoneModal.style.display = 'none';
+        if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
+          renderAccessAddressSearchResults();
+        }
+        savePromise.then((ok) => {
+          if (ok) showToast('Сохранено');
+        });
+      } else {
+        showZoneAccessView();
+        savePromise.then((ok) => {
+          if (ok) {
+            showToast('Сохранено');
+          }
+          const editFormEl = document.getElementById('zone-edit-form');
+          if (zoneModal && zoneModal.style.display && zoneModal.style.display !== 'none' && (!editFormEl || editFormEl.style.display === 'none')) {
+            showZoneAccessView();
+          }
+        });
+      }
         });
       }
 
@@ -3256,7 +3348,11 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
          }
 
          addresses.splice(addressIdx, 1);
-         saveZoneAccessData();
+         const delZoneStr = String(currentZoneNum);
+         saveZoneAccessData([delZoneStr]).then((ok) => {
+           if (ok) showToast('Адрес удалён');
+           showZoneAccessView();
+         });
          closeConfirmDeleteModal();
          showZoneAccessView();
          return;
@@ -3287,6 +3383,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
   
   if (closeZoneAccessModalBtn && zoneAccessModalEl) {
     closeZoneAccessModalBtn.addEventListener('click', () => {
+      returnToSearchAfterZoneEdit = false;
       zoneAccessModalEl.style.display = 'none';
     });
   }
@@ -3294,6 +3391,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
   if (zoneAccessModalEl) {
     zoneAccessModalEl.addEventListener('click', (e) => {
       if (e.target.id === 'zone-access-modal') {
+        returnToSearchAfterZoneEdit = false;
         e.target.style.display = 'none';
       }
     });
@@ -3344,6 +3442,14 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       const data = JSON.parse(event.data);
       zones = data.zones || [];
       state = data.state || {};
+      if (data.zoneAccessVersion) {
+        if (lastKnownZoneAccessVersion !== null && data.zoneAccessVersion !== lastKnownZoneAccessVersion) {
+          if (Date.now() - lastLocalZoneAccessSaveAt > 2500) {
+            loadZoneAccessDataFromServer();
+          }
+        }
+        lastKnownZoneAccessVersion = data.zoneAccessVersion;
+      }
       render();
     };
   }
@@ -7424,7 +7530,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
           currentZoneNum = parseInt(zoneNum, 10);
           const zoneModal = document.getElementById('zone-access-modal');
           if (zoneModal) zoneModal.style.display = 'flex';
-          showZoneAccessEdit(false, item.addressIdx);
+          showZoneAccessEdit(false, item.addressIdx, { returnToSearch: true });
         });
       }
 
@@ -8279,15 +8385,19 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       };
       zoneAccessData[zoneNum].push(newEntry);
 
-      saveZoneAccessData();
+      const savePromise = saveZoneAccessData([String(zoneNum)]);
       if (typeof window.syncNewAccessAddressToMap === 'function') {
         window.syncNewAccessAddressToMap(zoneNum, newEntry);
       }
       if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
         renderAccessAddressSearchResults();
       }
-      showToast(`Адрес "${address}" добавлен в Зону ${zoneNum}`, 'success');
       addAddressModal.style.display = 'none';
+      savePromise.then((ok) => {
+        if (ok) {
+          showToast(`Адрес "${address}" добавлен в Зону ${zoneNum}`, 'success');
+        }
+      });
     });
   }
 
@@ -9460,6 +9570,11 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       updateOfflineBanner(true);
       if (authToken) {
         load();
+        loadZoneAccessDataFromServer();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine && authToken) {
         loadZoneAccessDataFromServer();
       }
     });

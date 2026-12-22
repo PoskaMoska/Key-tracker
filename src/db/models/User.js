@@ -327,11 +327,16 @@ class User {
 
   async delete(id) {
     const userId = Number(id);
+    const PushSubscription = require('./PushSubscription');
     if (database.isPostgreSQL()) {
       const query = 'DELETE FROM users WHERE id = $1';
       await database.query(query, [userId]);
+      if (await this.tableExists('push_subscriptions')) {
+        await PushSubscription.deleteByUserId(userId);
+      }
     } else {
       this.memoryUsers.delete(userId);
+      await PushSubscription.deleteByUserId(userId);
     }
   }
 

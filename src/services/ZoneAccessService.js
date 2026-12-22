@@ -32,6 +32,12 @@ class ZoneAccessService {
   }
 
   static async replaceAll(data, user = null) {
+    if (data && typeof data === 'object' && data.partial === true && data.zones && typeof data.zones === 'object') {
+      const deduplicated = this.deduplicateAllZones(data.zones);
+      const withAudit = await this.applyAuditMetadata(deduplicated, user);
+      return ZoneAccess.upsertZones(withAudit);
+    }
+
     const deduplicated = this.deduplicateAllZones(data);
     const withAudit = await this.applyAuditMetadata(deduplicated, user);
     return ZoneAccess.replaceAll(withAudit);
