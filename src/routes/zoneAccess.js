@@ -19,8 +19,9 @@ async function handleGetZoneAccessFull(req, res, user) {
 async function handleReplaceZoneAccess(req, res, user) {
   const body = await parseJsonBody(req);
   const currentUser = await AuthService.getCurrentUser(req);
-  const data = await ZoneAccessService.replaceAll(body, currentUser || user);
-  sendJson(res, 200, { ok: true, data });
+  const actor = currentUser || user;
+  const data = await ZoneAccessService.replaceAll(body, actor);
+  sendJson(res, 200, { ok: true, data: isAdminUser(actor) ? data : ZoneAccessService.stripAuditData(data) });
 }
 
 function extractBuildingPolygon(geojson) {

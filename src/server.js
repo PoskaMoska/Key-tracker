@@ -184,7 +184,7 @@ function matchRoute(pathname, method) {
       // Dynamic route for getting password, matched below
     'GET /api/zone-access': withErrorHandling(requireAuth(authenticate, handleGetZoneAccess)),
     'GET /api/zone-access/full': withErrorHandling(requireAuth(authenticate, handleGetZoneAccessFull)),
-    'PUT /api/zone-access': withErrorHandling(requireRole(checkRole, ['ADMIN'], withSSEBroadcast(async (req, res, user) => {
+    'PUT /api/zone-access': withErrorHandling(requireAuth(authenticate, withSSEBroadcast(async (req, res, user) => {
       await handleReplaceZoneAccess(req, res, user);
       bumpZoneAccessVersion();
     }))),
