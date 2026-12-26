@@ -137,6 +137,7 @@ class ZoneAccessService {
   static async saveCoordinate(zoneNum, address, lat, lng, polygon = null) {
     const zKey = String(zoneNum || '').trim();
     const targetKey = this.getAddressKey(address);
+    const targetCanon = this.getCanonicalAddressKeyForDedup(address);
     const numLat = Number(lat);
     const numLng = Number(lng);
     const cleanPoly = this.normalizePolygon(polygon);
@@ -145,17 +146,20 @@ class ZoneAccessService {
     }
     const saved = await ZoneAccess.getAll();
     const list = Array.isArray(saved[zKey]) ? [...saved[zKey]] : [];
-    const idx = list.findIndex((e) => e && this.getAddressKey(e.address) === targetKey);
+    const idx = list.findIndex((e) => {
+      if (!e || !e.address) return false;
+      if (this.getAddressKey(e.address) === targetKey) return true;
+      return Boolean(targetCanon && this.getCanonicalAddressKeyForDedup(e.address) === targetCanon);
+    });
+    if (idx < 0) {
+      // Never insert empty phantom stub entries when geocoding addresses not stored in zone_access
+      return false;
+    }
     const geoFields = cleanPoly
       ? { lat: numLat, lng: numLng, polygon: cleanPoly }
       : { lat: numLat, lng: numLng };
-    if (idx >= 0) {
-      list[idx] = { ...list[idx], ...geoFields };
-    } else {
-      list.push({ address: String(address).trim(), code: '', notes: [], tkdEntries: [], ...geoFields });
-    }
-    saved[zKey] = list;
-    await ZoneAccess.replaceAll(saved);
+    list[idx] = { ...list[idx], ...geoFields };
+    await ZoneAccess.upsertZones({ [zKey]: list });
     return true;
   }
 
