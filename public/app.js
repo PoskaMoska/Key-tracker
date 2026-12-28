@@ -2558,9 +2558,8 @@ function showValidationErrors(errors, options = {}) {
           if (fullAddr && smartMatchScore(zoneFilterQ, fullAddr) >= 0) return true;
           const tkds = getDisplayTkdEntries(addr);
           if (tkds.some((t) => {
-            const code = String((t && t.tkd) || '').toLowerCase().replace(/\s+/g, '');
             const pl = String((t && t.place) || '').toLowerCase();
-            return (code && (code.includes(qComp) || code.replace(/[_-]/g, '').includes(qComp.replace(/[_-]/g, '')))) || (pl && pl.includes(qLow));
+            return tkdCodeMatchesQuery(t && t.tkd, qComp) || (pl && pl.includes(qLow));
           })) return true;
           if (!isTkdOnly) {
             const accessItems = getAddressAccessItems(addr);
@@ -7259,6 +7258,45 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     return a.streetRaw.localeCompare(b.streetRaw, ['uk', 'ru'], { numeric: true, sensitivity: 'base' });
   }
 
+  function tkdCodeMatchesQuery(rawTkd, rawQuery) {
+    const tkdVal = String(rawTkd || '').toLowerCase().replace(/\s+/g, '');
+    const qComp = String(rawQuery || '').toLowerCase().replace(/\s+/g, '');
+    if (!tkdVal || !qComp) return false;
+
+    const getNumVariants = (numStr) => {
+      const variants = [numStr];
+      // Сокращённый номер с бирки ключа (например 7_1024 -> на бирке 124, 9_2013 -> 213, 10_3021 -> 321)
+      if (numStr.length >= 3 && numStr[1] === '0') {
+        variants.push(numStr[0] + numStr.slice(2));
+      }
+      return variants;
+    };
+
+    const qPref = qComp.match(/^(\d+)[_-](.*)$/);
+    if (qPref) {
+      const qZone = qPref[1];
+      const qRest = qPref[2];
+      const tPref = tkdVal.match(/^(\d+)[_-](.*)$/);
+      if (!tPref || tPref[1] !== qZone) return false;
+      if (!qRest) return true;
+      const qRestClean = qRest.replace(/[_-]/g, '');
+      const tVariants = getNumVariants(tPref[2]);
+      return tVariants.some((tv) => tv.startsWith(qRest) || tv.replace(/[_-]/g, '').startsWith(qRestClean));
+    }
+
+    if (/^\d+$/.test(qComp)) {
+      const tPref = tkdVal.match(/^(\d+)[_-](.*)$/);
+      if (tPref) {
+        const tVariants = getNumVariants(tPref[2]);
+        return tVariants.some((tv) => tv.startsWith(qComp) || tv.includes(qComp))
+          || (qComp.length >= 4 && tkdVal.replace(/[_-]/g, '').includes(qComp));
+      }
+      return tkdVal.includes(qComp);
+    }
+
+    return tkdVal.includes(qComp) || tkdVal.replace(/[_-]/g, '').includes(qComp.replace(/[_-]/g, ''));
+  }
+
   function filterAccessAddressesBySearch() {
     const results = [];
     const rawQuery = accessAddressSearchQuery.trim();
@@ -7266,7 +7304,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
 
     const qLower = rawQuery.toLowerCase();
     const qCompact = qLower.replace(/\s+/g, '');
-    const isTkdQuery = /^\d+[_-]\d*$/.test(qCompact);
+    const isTkdQuery = /^\d+[_-]\d*(?:[_-]\d*)?$/.test(qCompact);
     const normQuery = normalizeCyrillicForKeys(rawQuery);
     const seenCanonKeys = new Set();
     const seenTkdCodes = new Set();
@@ -7298,10 +7336,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         }
 
         if (score < 0 && tkdEntries.length) {
-          const tkdHit = tkdEntries.some((entry) => {
-            const tkdVal = String((entry && entry.tkd) || '').toLowerCase().replace(/\s+/g, '');
-            return tkdVal && (tkdVal.includes(qCompact) || tkdVal.replace(/[_-]/g, '').includes(qCompact.replace(/[_-]/g, '')));
-          });
+          const tkdHit = tkdEntries.some((entry) => tkdCodeMatchesQuery(entry && entry.tkd, qCompact));
           if (tkdHit) {
             score = 2;
             matchType = 'tkd';
@@ -7373,10 +7408,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         }
 
         if (score < 0 && tkdEntries.length) {
-          const tkdHit = tkdEntries.some((entry) => {
-            const tkdVal = String((entry && entry.tkd) || '').toLowerCase().replace(/\s+/g, '');
-            return tkdVal && (tkdVal.includes(qCompact) || tkdVal.replace(/[_-]/g, '').includes(qCompact.replace(/[_-]/g, '')));
-          });
+          const tkdHit = tkdEntries.some((entry) => tkdCodeMatchesQuery(entry && entry.tkd, qCompact));
           if (tkdHit) {
             score = 2;
             matchType = 'tkd';
@@ -11209,8 +11241,8 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
           const list = Array.isArray(zoneAccessData[zKey]) ? zoneAccessData[zKey] : [];
           list.forEach((addr, idx) => {
             if (!addr || !addr.address) return;
-            const hay = (addr.address + ' ' + getDisplayTkdEntries(addr).map((t) => t.tkd || '').join(' ')).toLowerCase();
-            if (hay.includes(q)) {
+            const tkdHit = getDisplayTkdEntries(addr).some((t) => tkdCodeMatchesQuery(t && t.tkd, q));
+            if (addr.address.toLowerCase().includes(q) || tkdHit) {
               seen.add(`${zKey}::${normalizeMapAddrKey(addr.address)}`);
               matches.push({ zoneNum: zKey, addrIdx: idx, addr, isTkdOnly: false });
             }
@@ -11221,9 +11253,8 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
             const zKey = String(h.zone);
             const normKey = `${zKey}::${normalizeMapAddrKey(h.address)}`;
             if (seen.has(normKey)) return;
-            const tkdStr = Array.isArray(h.tkdEntries) ? h.tkdEntries.map((t) => t.tkd || '').join(' ') : '';
-            const hay = `${h.address} ${tkdStr}`.toLowerCase();
-            if (hay.includes(q)) {
+            const tkdHit = Array.isArray(h.tkdEntries) && h.tkdEntries.some((t) => tkdCodeMatchesQuery(t && t.tkd, q));
+            if (String(h.address || '').toLowerCase().includes(q) || tkdHit) {
               seen.add(normKey);
               matches.push({ zoneNum: zKey, addrIdx: -1, addr: h, isTkdOnly: true });
             }
