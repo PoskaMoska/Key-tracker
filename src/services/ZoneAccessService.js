@@ -500,7 +500,7 @@ const STREET_ALIAS_CANON_MAP = (() => {
     ['верхня горова', 'фрунзе'],
     ['новопречистенська', 'сєдова'],
     ['юрія іллєнка', 'горького'],
-    ['захисників україни', 'гостромогильна'],
+    ['захисників україни', 'гостромогильна', 'волкова'],
     ['сергія амброса', 'орджонікідзе'],
     ['олександра маламужа', 'невського олександра'],
     ['максима залізняка', 'громова'],
@@ -520,13 +520,11 @@ const STREET_ALIAS_CANON_MAP = (() => {
     ['корольова', 'к. академіка'],
   ];
   const map = new Map();
-  uniquePairs.forEach(([a, b]) => {
-    const ka = norm(a);
-    const kb = norm(b);
-    if (ka && kb) {
-      map.set(ka, ka);
-      map.set(kb, ka);
-    }
+  uniquePairs.forEach((group) => {
+    const keys = group.map(norm).filter(Boolean);
+    const canon = keys[0];
+    if (!canon) return;
+    keys.forEach((k) => map.set(k, canon));
   });
   return map;
 })();

@@ -4210,7 +4210,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     ['Верхня Горова', 'Фрунзе'],
     ['Новопречистенська', 'Сєдова'],
     ['Юрія Іллєнка', 'Горького'],
-    ['Захисників України', 'Гостромогильна'],
+    ['Захисників України', 'Гостромогильна', 'Волкова'],
     ['Сергія Амброса', 'Орджонікідзе'],
     ['Олександра Маламужа', 'Невського Олександра'],
     ['Максима Залізняка', 'Громова'],
@@ -4252,11 +4252,9 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
 
     // Подсчитываем частоту каждой стороны, чтобы 1-к-многим (Рози Люксембург, Крупської)
     // работали в поиске, но НЕ склеивали две разные улицы при сортировке/дедупликации
-    CITY_STREET_ALIAS_PAIRS.forEach(([newName, oldName]) => {
-      const kNew = normalizeStreetBaseKey(newName);
-      const kOld = normalizeStreetBaseKey(oldName);
-      if (kNew) aliasGroupCount.set(kNew, (aliasGroupCount.get(kNew) || 0) + 1);
-      if (kOld) aliasGroupCount.set(kOld, (aliasGroupCount.get(kOld) || 0) + 1);
+    CITY_STREET_ALIAS_PAIRS.forEach((group) => {
+      const uniq = new Set(group.map((n) => normalizeStreetBaseKey(n)).filter(Boolean));
+      uniq.forEach((k) => aliasGroupCount.set(k, (aliasGroupCount.get(k) || 0) + 1));
     });
 
     const addLookupRule = (srcPhrase, altPhrase) => {
@@ -4287,15 +4285,17 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       });
     };
 
-    CITY_STREET_ALIAS_PAIRS.forEach(([newName, oldName]) => {
-      const kNew = normalizeStreetBaseKey(newName);
-      const kOld = normalizeStreetBaseKey(oldName);
-      if (kNew && kOld && kNew !== kOld && aliasGroupCount.get(kNew) === 1 && aliasGroupCount.get(kOld) === 1) {
-        toCanon.set(kNew, kNew);
-        toCanon.set(kOld, kNew);
+    CITY_STREET_ALIAS_PAIRS.forEach((group) => {
+      const keys = group.map((n) => normalizeStreetBaseKey(n)).filter(Boolean);
+      const canonKey = keys[0];
+      if (canonKey && keys.every((k) => aliasGroupCount.get(k) === 1)) {
+        keys.forEach((k) => toCanon.set(k, canonKey));
       }
-      addLookupRule(newName, oldName);
-      addLookupRule(oldName, newName);
+      for (let i = 0; i < group.length; i += 1) {
+        for (let j = 0; j < group.length; j += 1) {
+          if (i !== j) addLookupRule(group[i], group[j]);
+        }
+      }
     });
 
     return { toCanon, lookupByToken };
