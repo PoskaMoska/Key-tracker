@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'key-tracker-shell-v17';
+const SHELL_CACHE = 'key-tracker-shell-v18';
 const API_CACHE = 'key-tracker-api-v1';
 
 const SHELL_ASSETS = [
