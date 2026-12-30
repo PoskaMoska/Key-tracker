@@ -6501,6 +6501,33 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     updateBundleCatalogFooter();
   }
 
+  function syncActionsSectionBottomClearance() {
+    if (!bundleList) return;
+    const actionsSection = bundleList.closest('.actions-section');
+    const peopleSection = document.getElementById('people-section');
+    if (!actionsSection) return;
+
+    actionsSection.style.marginBottom = '';
+
+    if (
+      !peopleSection ||
+      peopleSection.offsetParent === null ||
+      bundleList.offsetParent === null ||
+      window.innerWidth > 640 ||
+      !bundleList.classList.contains('bundle-list--cabinet') ||
+      (selectedBundlesList && selectedBundlesList.classList.contains('selected-bundles--visible'))
+    ) {
+      return;
+    }
+
+    const baseMarginBottom = parseFloat(getComputedStyle(actionsSection).marginBottom) || 0;
+    const peopleDocTop = peopleSection.getBoundingClientRect().top + window.scrollY;
+    const shortfall = Math.ceil(window.innerHeight - peopleDocTop) + 12;
+    if (shortfall > 0 && shortfall <= 260) {
+      actionsSection.style.marginBottom = (baseMarginBottom + shortfall) + 'px';
+    }
+  }
+
   function syncBundleListMaxHeight() {
     if (!bundleList) return;
     requestAnimationFrame(() => {
@@ -6514,30 +6541,21 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
           const borderTop = parseFloat(listStyle.borderTopWidth) || 0;
           const borderBottom = parseFloat(listStyle.borderBottomWidth) || 0;
           const exactShelfH = firstShelf.offsetTop + firstShelf.offsetHeight + padBottom + borderTop + borderBottom;
-
-          let targetMaxH = Math.min(Math.max(Math.ceil(exactShelfH), 360), 460);
-          const isSelectedVisible = Boolean(selectedBundlesList && selectedBundlesList.classList.contains('selected-bundles--visible'));
-          if (window.innerWidth <= 640 && !isSelectedVisible) {
-            const actionsSection = bundleList.closest('.actions-section');
-            const listDocTop = bundleList.getBoundingClientRect().top + window.scrollY;
-            const cardPadBottom = actionsSection ? (parseFloat(getComputedStyle(actionsSection).paddingBottom) || 14) : 14;
-            const bottomReserve = cardPadBottom + 16;
-            const availableToViewportBottom = Math.floor(window.innerHeight - listDocTop - bottomReserve);
-            if (Number.isFinite(availableToViewportBottom) && availableToViewportBottom > targetMaxH) {
-              targetMaxH = Math.min(availableToViewportBottom, 680);
-            }
-          }
-
-          bundleList.style.maxHeight = targetMaxH + 'px';
+          const clampedH = Math.min(Math.max(Math.ceil(exactShelfH), 360), 460);
+          bundleList.style.maxHeight = clampedH + 'px';
         } else {
           bundleList.style.maxHeight = 'none';
         }
+        syncActionsSectionBottomClearance();
         return;
       }
       const items = bundleList.querySelectorAll('.bundle-item');
       if (items.length > 5) {
         const fifth = items[4];
-        if (!fifth || fifth.offsetHeight <= 0) return;
+        if (!fifth || fifth.offsetHeight <= 0) {
+          syncActionsSectionBottomClearance();
+          return;
+        }
         const listStyle = getComputedStyle(bundleList);
         const padBottom = parseFloat(listStyle.paddingBottom) || 0;
         const borderTop = parseFloat(listStyle.borderTopWidth) || 0;
@@ -6547,6 +6565,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       } else {
         bundleList.style.maxHeight = 'none';
       }
+      syncActionsSectionBottomClearance();
     });
   }
 
