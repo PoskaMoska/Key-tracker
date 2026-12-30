@@ -4992,13 +4992,11 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     if (!selectedBundleIds.size) {
       // Скрываем весь блок если нет выбранных связок
       selectedBundlesList.classList.remove('selected-bundles--visible');
-      syncBundleListMaxHeight();
       return;
     }
 
     // Показываем блок если есть выбранные связки
     selectedBundlesList.classList.add('selected-bundles--visible');
-    syncBundleListMaxHeight();
 
     const countEl = document.getElementById('selected-bundles-count');
     if (countEl) countEl.textContent = String(selectedBundleIds.size);
@@ -6501,33 +6499,6 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     updateBundleCatalogFooter();
   }
 
-  function syncActionsSectionBottomClearance() {
-    if (!bundleList) return;
-    const actionsSection = bundleList.closest('.actions-section');
-    const peopleSection = document.getElementById('people-section');
-    if (!actionsSection) return;
-
-    actionsSection.style.marginBottom = '';
-
-    if (
-      !peopleSection ||
-      peopleSection.offsetParent === null ||
-      bundleList.offsetParent === null ||
-      window.innerWidth > 640 ||
-      !bundleList.classList.contains('bundle-list--cabinet') ||
-      (selectedBundlesList && selectedBundlesList.classList.contains('selected-bundles--visible'))
-    ) {
-      return;
-    }
-
-    const baseMarginBottom = parseFloat(getComputedStyle(actionsSection).marginBottom) || 0;
-    const peopleDocTop = peopleSection.getBoundingClientRect().top + window.scrollY;
-    const shortfall = Math.ceil(window.innerHeight - peopleDocTop) + 12;
-    if (shortfall > 0 && shortfall <= 260) {
-      actionsSection.style.marginBottom = (baseMarginBottom + shortfall) + 'px';
-    }
-  }
-
   function syncBundleListMaxHeight() {
     if (!bundleList) return;
     requestAnimationFrame(() => {
@@ -6546,16 +6517,12 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         } else {
           bundleList.style.maxHeight = 'none';
         }
-        syncActionsSectionBottomClearance();
         return;
       }
       const items = bundleList.querySelectorAll('.bundle-item');
       if (items.length > 5) {
         const fifth = items[4];
-        if (!fifth || fifth.offsetHeight <= 0) {
-          syncActionsSectionBottomClearance();
-          return;
-        }
+        if (!fifth || fifth.offsetHeight <= 0) return;
         const listStyle = getComputedStyle(bundleList);
         const padBottom = parseFloat(listStyle.paddingBottom) || 0;
         const borderTop = parseFloat(listStyle.borderTopWidth) || 0;
@@ -6565,7 +6532,6 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       } else {
         bundleList.style.maxHeight = 'none';
       }
-      syncActionsSectionBottomClearance();
     });
   }
 

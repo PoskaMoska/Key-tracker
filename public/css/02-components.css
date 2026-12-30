@@ -1250,18 +1250,6 @@ body.user-mode #btn-user-profile-menu {
 }
 
 /* === Redesign Step 3: Quick Bundle Filter Chips === */
-.bundle-field-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 0.4rem;
-}
-
-.bundle-field-header > label {
-  margin-bottom: 0 !important;
-}
-
 .bundle-filter-bar {
   display: flex;
   align-items: center;
@@ -1271,7 +1259,6 @@ body.user-mode #btn-user-profile-menu {
 
 .bundle-filter-bar .bundle-filter-chips {
   flex: 1 1 auto;
-  width: 100%;
   min-width: 0;
   margin: 0;
 }
@@ -1284,7 +1271,7 @@ body.user-mode #btn-user-profile-menu {
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  padding: 2px 0;
+  padding: 3px 1px;
   box-sizing: border-box;
 }
 
@@ -1296,8 +1283,7 @@ body.user-mode #btn-user-profile-menu {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  height: 28px;
-  padding: 0 0.68rem;
+  padding: 0.28rem 0.68rem;
   border-radius: 999px;
   border: 1px solid rgba(148, 163, 184, 0.2);
   background: rgba(15, 23, 42, 0.55);
@@ -1342,7 +1328,7 @@ body.user-mode #btn-user-profile-menu {
   flex-shrink: 0;
 }
 
-.bundle-filter-actions .filter-chip--expand {
+.bundle-filter-bar .filter-chip--expand {
   margin-left: 0;
 }
 
@@ -1351,32 +1337,33 @@ body.user-mode #btn-user-profile-menu {
 }
 
 @media (max-width: 520px) {
-  .bundle-field-header {
-    margin-bottom: 0.38rem;
-  }
   .bundle-filter-bar {
-    margin: 0.4rem 0 0.25rem;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0.45rem 0 0.3rem;
+  }
+  .bundle-filter-chips {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 5px !important;
+    margin: 0.45rem 0 0.3rem !important;
+    padding: 3px 1px !important;
   }
   .bundle-filter-bar .bundle-filter-chips {
-    flex-wrap: nowrap !important;
-    justify-content: space-between;
-    overflow-x: auto !important;
-    gap: 4px !important;
     margin: 0 !important;
-    padding: 2px 0 !important;
   }
-  .bundle-filter-bar .filter-chip {
-    height: 28px;
-    padding: 0 0.5rem !important;
-    font-size: clamp(0.66rem, 2.9vw, 0.73rem) !important;
-    gap: 0.24rem !important;
-    flex: 0 0 auto;
+  .bundle-filter-chips .filter-chip,
+  .bundle-filter-bar .filter-chip--expand {
+    padding: 0.24rem 0.56rem !important;
+    font-size: 0.74rem !important;
+    gap: 0.3rem !important;
   }
-  .bundle-filter-bar .filter-chip--comment {
-    padding: 0 0.48rem !important;
+  .bundle-filter-chips .filter-chip--comment {
+    padding: 0.24rem 0.5rem !important;
   }
-  .bundle-filter-bar .filter-chip__count {
-    font-size: clamp(0.63rem, 2.6vw, 0.7rem) !important;
+  .bundle-filter-bar .filter-chip--expand {
+    padding: 0.24rem 0.48rem !important;
+    margin-top: 3px;
   }
 }
 
