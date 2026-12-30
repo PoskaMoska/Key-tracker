@@ -14,11 +14,12 @@ const PushService = require('./services/PushService');
 const botdataRoutes = require('./routes/botdata');
 const zoneAddressRoutes = require('./routes/zoneAddresses');
 const KeyService = require('./services/KeyService');
-const { getPathname, requireAuth, requireRole, sendJson, withErrorHandling } = require('./utils/http');
+const { getPathname, requireAuth, requireRole, sendCompressed, sendJson, withErrorHandling } = require('./utils/http');
 
 const DEFAULT_PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
 const APP_VERSION = process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GITHUB_SHA || 'dev';
+const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.json', '.webmanifest', '.svg']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -36,20 +37,36 @@ const sseClients = new Set();
 let sseInterval = null;
 let startedServer = null;
 let zoneAccessVersion = Date.now();
+let cachedDefaultZones = null;
+let lastSSEPayload = null;
 
 function bumpZoneAccessVersion() {
   zoneAccessVersion = Date.now();
   return zoneAccessVersion;
 }
 
-async function sendSSEUpdate() {
-  if (sseClients.size === 0) {
+async function sendSSEUpdate({ onlyIfChanged = false, targetClient = null } = {}) {
+  if (!targetClient && sseClients.size === 0) {
     return;
   }
 
   const state = await KeyService.getState();
   const zones = getDefaultZones();
   const data = JSON.stringify({ zones, state, zoneAccessVersion, appVersion: APP_VERSION });
+
+  if (targetClient) {
+    try {
+      targetClient.write(`data: ${data}\n\n`);
+    } catch (_) {
+      sseClients.delete(targetClient);
+    }
+    return;
+  }
+
+  if (onlyIfChanged && data === lastSSEPayload) {
+    return;
+  }
+  lastSSEPayload = data;
 
   sseClients.forEach((client) => {
     try {
@@ -61,12 +78,16 @@ async function sendSSEUpdate() {
 }
 
 function getDefaultZones() {
+  if (Array.isArray(cachedDefaultZones)) {
+    return cachedDefaultZones;
+  }
   const dataFile = path.join(ROOT, '../data.json');
   if (fs.existsSync(dataFile)) {
     try {
       const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
       if (Array.isArray(data.zones)) {
-        return data.zones;
+        cachedDefaultZones = data.zones;
+        return cachedDefaultZones;
       }
     } catch (error) {
       console.error('Error loading zones:', error);
@@ -82,14 +103,13 @@ function serveStaticFile(req, res) {
   let filePath = urlPath === '/' ? 'index.html' : urlPath;
   filePath = path.join(ROOT, '../public', path.normalize(filePath).replace(/^(\.\.(\/|\\|$))+/, ''));
 
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
-      if (err.code === 'ENOENT') {
+  fs.stat(filePath, (statErr, stats) => {
+    if (statErr || !stats.isFile()) {
+      if (!statErr || statErr.code === 'ENOENT') {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('404 Not Found');
         return;
       }
-
       res.writeHead(500);
       res.end('Server Error');
       return;
@@ -97,19 +117,48 @@ function serveStaticFile(req, res) {
 
     const ext = path.extname(filePath);
     const contentType = MIME[ext] || 'application/octet-stream';
-    const headers = { 'Content-Type': contentType };
-    if (urlPath === '/sw.js' || ext === '.html') {
-      headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-    } else if (ext === '.js' || ext === '.css' || ext === '.json') {
-      headers['Cache-Control'] = 'no-cache, must-revalidate';
+    const isVolatile = urlPath === '/sw.js' || ext === '.html';
+    const etag = `"${stats.size}-${Math.trunc(stats.mtimeMs)}"`;
+
+    if (!isVolatile && req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { 'ETag': etag, 'Cache-Control': 'no-cache, must-revalidate' });
+      res.end();
+      return;
     }
-    res.writeHead(200, headers);
-    res.end(data);
+
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        res.writeHead(500);
+        res.end('Server Error');
+        return;
+      }
+
+      const headers = { 'Content-Type': contentType };
+      if (isVolatile) {
+        headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      } else {
+        headers['ETag'] = etag;
+        if (ext === '.js' || ext === '.css' || ext === '.json') {
+          headers['Cache-Control'] = 'no-cache, must-revalidate';
+        } else {
+          headers['Cache-Control'] = 'public, max-age=86400';
+        }
+      }
+
+      if (COMPRESSIBLE_EXTS.has(ext)) {
+        sendCompressed(res, 200, headers, data);
+      } else {
+        headers['Content-Length'] = data.length;
+        res.writeHead(200, headers);
+        res.end(data);
+      }
+    });
   });
 }
 
 function createServer() {
   return http.createServer(async (req, res) => {
+    res.__req = req;
     const pathname = getPathname(req);
 
     if (!pathname.startsWith('/api/')) {
@@ -118,6 +167,7 @@ function createServer() {
           ok: true,
           status: 'healthy',
           version: APP_VERSION,
+          zoneAccessVersion,
           database: database.isPostgreSQL() ? (database.isConnected ? 'connected' : 'disconnected') : 'memory',
         });
         return;
@@ -253,7 +303,7 @@ async function handleEvents(req, res) {
   res.write(': connected\n\n');
   sseClients.add(res);
   try {
-    await sendSSEUpdate();
+    await sendSSEUpdate({ targetClient: res });
   } catch (error) {
     console.error('Initial SSE update error:', error);
   }
@@ -278,7 +328,7 @@ async function startServer(port = DEFAULT_PORT) {
   });
 
   sseInterval = setInterval(() => {
-    sendSSEUpdate().catch((error) => {
+    sendSSEUpdate({ onlyIfChanged: true }).catch((error) => {
       console.error('SSE update error:', error);
     });
   }, 30000);

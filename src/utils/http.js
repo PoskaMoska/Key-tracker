@@ -1,8 +1,38 @@
 const { URL } = require('url');
+const zlib = require('zlib');
+
+function sendCompressed(res, status, headers, rawPayload) {
+  const buf = Buffer.isBuffer(rawPayload)
+    ? rawPayload
+    : Buffer.from(String(rawPayload || ''), 'utf8');
+  const outHeaders = { ...(headers || {}) };
+  const req = res && res.__req;
+  const acceptEncoding = String((req && req.headers && req.headers['accept-encoding']) || '');
+
+  if (buf.length >= 1024 && /\bgzip\b/i.test(acceptEncoding)) {
+    zlib.gzip(buf, { level: 6 }, (err, compressed) => {
+      if (err || !compressed) {
+        outHeaders['Content-Length'] = buf.length;
+        res.writeHead(status, outHeaders);
+        res.end(buf);
+        return;
+      }
+      outHeaders['Content-Encoding'] = 'gzip';
+      outHeaders['Vary'] = 'Accept-Encoding';
+      outHeaders['Content-Length'] = compressed.length;
+      res.writeHead(status, outHeaders);
+      res.end(compressed);
+    });
+    return;
+  }
+
+  outHeaders['Content-Length'] = buf.length;
+  res.writeHead(status, outHeaders);
+  res.end(buf);
+}
 
 function sendJson(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify(data));
+  sendCompressed(res, status, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify(data));
 }
 
 async function parseJsonBody(req) {
@@ -74,6 +104,7 @@ module.exports = {
   parseJsonBody,
   requireAuth,
   requireRole,
+  sendCompressed,
   sendJson,
   withErrorHandling
 };

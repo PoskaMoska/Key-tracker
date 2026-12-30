@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'key-tracker-shell-v15';
+const SHELL_CACHE = 'key-tracker-shell-v16';
 const API_CACHE = 'key-tracker-api-v1';
 
 const SHELL_ASSETS = [
@@ -76,7 +76,7 @@ self.addEventListener('fetch', (event) => {
   if (!req || req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.pathname === '/api/events') return; // Never intercept SSE stream
+  if (url.pathname === '/api/events' || url.pathname === '/sw.js') return; // Never intercept SSE stream or SW script
 
   // Read-only APIs: Network-first with offline cache fallback
   if (url.origin === self.location.origin && CACHEABLE_API_PATHS.includes(url.pathname)) {
@@ -99,20 +99,45 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets & HTML navigation: Network-first with cache fallback
+  // HTML navigation: Network-first with offline fallback
+  // Static assets (JS, CSS, JSON, icons): Stale-While-Revalidate for instant cold start & resume
   if (url.origin === self.location.origin && !url.pathname.startsWith('/api/')) {
+    const isHtmlNav = req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html');
+    if (isHtmlNav) {
+      event.respondWith(
+        fetch(req, { cache: 'no-cache' })
+          .then((res) => {
+            if (res && res.ok) {
+              const clone = res.clone();
+              caches.open(SHELL_CACHE).then((cache) => cache.put(req, clone)).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => caches.match(req, { ignoreSearch: true })
+            .then((cached) => cached || caches.match('/index.html'))
+          )
+      );
+      return;
+    }
+
     event.respondWith(
-      fetch(req, { cache: 'no-cache' })
-        .then((res) => {
-          if (res && res.ok) {
-            const clone = res.clone();
-            caches.open(SHELL_CACHE).then((cache) => cache.put(req, clone)).catch(() => {});
+      caches.open(SHELL_CACHE).then((cache) =>
+        cache.match(req, { ignoreSearch: true }).then((cached) => {
+          const networkUpdate = fetch(req)
+            .then((res) => {
+              if (res && res.ok) {
+                cache.put(req, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => cached);
+          if (cached) {
+            event.waitUntil(networkUpdate);
+            return cached;
           }
-          return res;
+          return networkUpdate;
         })
-        .catch(() => caches.match(req, { ignoreSearch: true })
-          .then((cached) => cached || (req.mode === 'navigate' ? caches.match('/index.html') : undefined))
-        )
+      )
     );
   }
 });

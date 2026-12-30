@@ -238,6 +238,18 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
   const selectedBundleIds = new Set(Array.isArray(storedIds) ? storedIds : []);
    let currentActivity = 'keys';
    let currentZoneNum = null;
+   let zoneAccessDataVersionSig = 0;
+   let lastZoneAccessJsonSig = '';
+   let lastRenderedStateSig = '';
+   let adminLogDirty = true;
+   let bundlesListDirty = false;
+   let tkdPillsDirty = false;
+   let cachedBundleToAddressesKey = '';
+   let cachedBundleToAddressesMap = null;
+   let lastKnownZoneAccessVersion = null;
+   let lastLocalZoneAccessSaveAt = 0;
+   let lastVisibilitySyncAt = 0;
+   let lastSwUpdateCheckAt = 0;
 
    const zoneAccessData = {}; // zoneNum -> array of addresses
    const zoneDisplayNames = {
@@ -280,7 +292,8 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       if (saved) {
         const parsed = JSON.parse(saved);
         Object.assign(zoneAccessData, parsed);
-        console.log('Zone access data loaded from localStorage:', zoneAccessData);
+        lastZoneAccessJsonSig = saved;
+        zoneAccessDataVersionSig += 1;
       }
     } catch (e) {
       console.error('Error loading zone access data:', e);
@@ -299,12 +312,9 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
     });
   }
 
-  let lastKnownZoneAccessVersion = null;
-  let lastLocalZoneAccessSaveAt = 0;
-
-  async function loadZoneAccessDataFromServer() {
+  async function loadZoneAccessDataFromServer({ silentIfUnchanged = false } = {}) {
     if (!authToken) {
-      return;
+      return false;
     }
 
     try {
@@ -317,13 +327,31 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       }
 
       const data = await response.json();
+      const nextJson = JSON.stringify(data || {});
+      if (silentIfUnchanged && nextJson === lastZoneAccessJsonSig) {
+        return false;
+      }
+
       Object.keys(zoneAccessData).forEach((key) => delete zoneAccessData[key]);
       Object.assign(zoneAccessData, data || {});
-      localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
-      console.log('Zone access data loaded from server:', zoneAccessData);
+      lastZoneAccessJsonSig = nextJson;
+      zoneAccessDataVersionSig += 1;
+      try {
+        localStorage.setItem('zoneAccessData', nextJson);
+      } catch (_) {}
       updateZoneButtonCounts();
-      renderBundleSelect();
-      renderAccessAdminLog();
+      if (currentActivity === 'keys') {
+        renderBundleSelect();
+        bundlesListDirty = false;
+      } else {
+        bundlesListDirty = true;
+      }
+      if (currentActivity === 'access') {
+        renderAccessAdminLog();
+        adminLogDirty = false;
+      } else {
+        adminLogDirty = true;
+      }
       if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
         renderAccessAddressSearchResults();
       }
@@ -333,16 +361,19 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
         showZoneAccessView();
       }
       if (selectedPerson) renderViewPanel();
+      return true;
     } catch (error) {
       console.error('Error loading zone access data from server:', error);
+      return false;
     }
   }
 
   async function saveZoneAccessData(targetZones = null) {
+    zoneAccessDataVersionSig += 1;
     updateZoneButtonCounts();
     try {
-      localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
-      console.log('Zone access data saved to localStorage');
+      lastZoneAccessJsonSig = JSON.stringify(zoneAccessData);
+      localStorage.setItem('zoneAccessData', lastZoneAccessJsonSig);
     } catch (e) {
       console.error('Error saving zone access data:', e);
     }
@@ -352,7 +383,8 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
     }
 
     if (!authToken) {
-      renderAccessAdminLog();
+      if (currentActivity === 'access') renderAccessAdminLog();
+      else adminLogDirty = true;
       return false;
     }
 
@@ -394,15 +426,22 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
       if (result && result.data && typeof result.data === 'object') {
         Object.keys(zoneAccessData).forEach((key) => delete zoneAccessData[key]);
         Object.assign(zoneAccessData, result.data);
+        zoneAccessDataVersionSig += 1;
         try {
-          localStorage.setItem('zoneAccessData', JSON.stringify(zoneAccessData));
+          lastZoneAccessJsonSig = JSON.stringify(zoneAccessData);
+          localStorage.setItem('zoneAccessData', lastZoneAccessJsonSig);
         } catch (_) {}
         updateZoneButtonCounts();
         if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
           renderAccessAddressSearchResults();
         }
       }
-      renderAccessAdminLog();
+      if (currentActivity === 'access') {
+        renderAccessAdminLog();
+        adminLogDirty = false;
+      } else {
+        adminLogDirty = true;
+      }
       return true;
     } catch (error) {
       console.error('Error saving zone access data to server:', error);
@@ -781,6 +820,10 @@ function updateUI() {
         renderOverdueNotification();
         renderMyKeysBar();
         syncBundleListMaxHeight();
+        if (bundlesListDirty && typeof renderBundleSelect === 'function') {
+          bundlesListDirty = false;
+          renderBundleSelect();
+        }
         
         // Update legacy header text if present
         const headerMain = document.querySelector('.header-main');
@@ -799,6 +842,14 @@ function updateUI() {
         renderOverdueNotification();
         renderMyKeysBar();
         syncBundleListMaxHeight();
+        if (adminLogDirty && typeof renderAccessAdminLog === 'function') {
+          adminLogDirty = false;
+          renderAccessAdminLog();
+        }
+        if (tkdPillsDirty && typeof syncAccessTkdBundlePills === 'function') {
+          tkdPillsDirty = false;
+          syncAccessTkdBundlePills();
+        }
         
         // Update legacy header text if present
         const headerMain = document.querySelector('.header-main');
@@ -933,11 +984,16 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         });
         cityTkdByCanonKey = map;
+        cachedBundleToAddressesKey = '';
         // Обновим результаты поиска и ключницу, когда подгрузился полный справочник города
         if (typeof accessAddressSearchQuery === 'string' && accessAddressSearchQuery.trim()) {
           try { renderAccessAddressSearchResults(); } catch (_) {}
         }
-        try { if (typeof renderBundleSelect === 'function') renderBundleSelect(); } catch (_) {}
+        if (currentActivity === 'keys') {
+          try { if (typeof renderBundleSelect === 'function') { bundlesListDirty = false; renderBundleSelect(); } } catch (_) {}
+        } else {
+          bundlesListDirty = true;
+        }
         return cityTkdHouses;
       })
       .catch(() => {
@@ -3465,18 +3521,28 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
   }
 
   async function checkServerAppVersion(force = false) {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine) return null;
     const now = Date.now();
-    if (!force && now - lastAppVersionCheckAt < 30000) return;
+    if (!force && now - lastAppVersionCheckAt < 30000) return null;
     lastAppVersionCheckAt = now;
     try {
       const res = await fetch(API_BASE + '/health', { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const data = await res.json().catch(() => null);
       if (data && data.version) {
         handleServerAppVersion(data.version);
       }
-    } catch (_) {}
+      if (data && data.zoneAccessVersion) {
+        const changedZoneAccess = lastKnownZoneAccessVersion !== null && data.zoneAccessVersion !== lastKnownZoneAccessVersion;
+        if (lastKnownZoneAccessVersion === null) {
+          lastKnownZoneAccessVersion = data.zoneAccessVersion;
+        }
+        return { changedZoneAccess, zoneAccessVersion: data.zoneAccessVersion };
+      }
+      return data;
+    } catch (_) {
+      return null;
+    }
   }
 
   // SSE for real-time updates
@@ -3489,20 +3555,29 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     eventSource = new EventSource(API_BASE + '/api/events');
     eventSource.onmessage = (event) => {
       const data = JSON.parse(event.data);
-      zones = data.zones || [];
-      state = data.state || {};
+      const nextZones = data.zones || [];
+      const nextState = data.state || {};
+      const nextSig = JSON.stringify({ zones: nextZones, state: nextState });
+      zones = nextZones;
+      state = nextState;
       if (data.appVersion) {
         handleServerAppVersion(data.appVersion);
       }
       if (data.zoneAccessVersion) {
         if (lastKnownZoneAccessVersion !== null && data.zoneAccessVersion !== lastKnownZoneAccessVersion) {
           if (Date.now() - lastLocalZoneAccessSaveAt > 2500) {
-            loadZoneAccessDataFromServer();
+            loadZoneAccessDataFromServer({ silentIfUnchanged: true });
           }
         }
         lastKnownZoneAccessVersion = data.zoneAccessVersion;
       }
-      render();
+      if (nextSig !== lastRenderedStateSig) {
+        lastRenderedStateSig = nextSig;
+        try {
+          localStorage.setItem('keyTrackerCachedSnapshot', JSON.stringify({ zones, state, people }));
+        } catch (_) {}
+        render();
+      }
     };
   }
 
@@ -3537,12 +3612,37 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       updateUI();
       return;
     }
-    
+
+    // Мгновенный рендер кешированного снимка до ответа сети
+    if (!zones.length) {
+      try {
+        const cachedUser = JSON.parse(localStorage.getItem('keyTrackerCachedUser') || 'null');
+        const cachedSnap = JSON.parse(localStorage.getItem('keyTrackerCachedSnapshot') || 'null');
+        if (cachedUser && cachedUser.name) {
+          currentUser = cachedUser;
+          updateUI();
+        }
+        if (cachedSnap && Array.isArray(cachedSnap.zones) && cachedSnap.zones.length) {
+          zones = cachedSnap.zones;
+          state = cachedSnap.state || {};
+          people = Array.isArray(cachedSnap.people) ? cachedSnap.people : [];
+          lastRenderedStateSig = JSON.stringify({ zones, state });
+          render();
+          renderPeopleSelect();
+        }
+      } catch (_) {}
+    }
+
+    const authHeaders = { 'Authorization': 'Bearer ' + authToken };
+    const whoamiPromise = fetch(API_BASE + '/api/whoami', { headers: authHeaders });
+    const statePromise = fetch(API_BASE + '/api/state', { headers: authHeaders });
+    const peoplePromise = fetch(API_BASE + '/api/people', { headers: authHeaders });
+    const historyPromise = loadHistory({ append: false, skipRender: true });
+    const zoneAccessPromise = loadZoneAccessDataFromServer({ silentIfUnchanged: zones.length > 0 });
+
     // Проверяем валидность токена (с поддержкой офлайн-режима)
     try {
-      const res = await fetch(API_BASE + '/api/whoami', {
-        headers: { 'Authorization': 'Bearer ' + authToken },
-      });
+      const res = await whoamiPromise;
       if (res.status === 401 || res.status === 403) {
         logout();
         return;
@@ -3571,26 +3671,35 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     updateUI();
 
     try {
-      const res = await fetch(API_BASE + '/api/state', {
-        headers: { 'Authorization': 'Bearer ' + authToken },
-      });
-      const data = await res.json();
-      zones = data.zones || [];
-      state = data.state || {};
-      
-      // Загрузка людей и истории
-      const pRes = await fetch(API_BASE + '/api/people', {
-        headers: { 'Authorization': 'Bearer ' + authToken },
-      });
-      people = normalizePeopleResponse(await pRes.json());
-      
-      // Загружаем историю (с учётом активных фильтров)
-      await loadHistory({ append: false, skipRender: true });
+      const [sRes, pRes] = await Promise.all([statePromise, peoplePromise]);
+      const data = await sRes.json();
+      const nextZones = data.zones || [];
+      const nextState = data.state || {};
+      const nextPeople = normalizePeopleResponse(await pRes.json());
+      const nextSig = JSON.stringify({ zones: nextZones, state: nextState });
+      const peopleChanged = JSON.stringify(nextPeople) !== JSON.stringify(people);
+      const stateChanged = nextSig !== lastRenderedStateSig;
 
-      await loadZoneAccessDataFromServer();
-      
-      render();
-      renderAccessAdminLog();
+      zones = nextZones;
+      state = nextState;
+      people = nextPeople;
+      lastRenderedStateSig = nextSig;
+
+      await Promise.all([historyPromise, zoneAccessPromise]);
+
+      try {
+        localStorage.setItem('keyTrackerCachedSnapshot', JSON.stringify({ zones, state, people }));
+      } catch (_) {}
+
+      if (stateChanged || peopleChanged) {
+        render();
+      } else {
+        renderHistory();
+        if (currentActivity === 'access') {
+          renderAccessAdminLog();
+          adminLogDirty = false;
+        }
+      }
       renderPeopleSelect(); // Обновляем список сотрудников после загрузки данных
     } catch (e) {
       console.error('Data load error', e);
@@ -5680,6 +5789,11 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
   }
 
   function buildBundleToAddressesMap() {
+    const cacheKey = `${zoneAccessDataVersionSig}::${cityTkdHouses.length}::${zones.length}`;
+    if (cachedBundleToAddressesMap && cachedBundleToAddressesKey === cacheKey) {
+      return cachedBundleToAddressesMap;
+    }
+
     const map = new Map(); // bundleId -> [{ zoneNum, addressIdx, addr, tkds: [], isTkdOnly, tkdOnlyKey }]
     const seenPerBundle = new Map();
     const seenTkdsPerBundle = new Map();
@@ -5737,6 +5851,8 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     map.forEach((arr) => {
       arr.sort((a, b) => compareAddressesSmart(a.addr && a.addr.address, b.addr && b.addr.address));
     });
+    cachedBundleToAddressesKey = cacheKey;
+    cachedBundleToAddressesMap = map;
     return map;
   }
 
@@ -6990,7 +7106,12 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
   function render() {
     cleanupSelectedBundles();
     renderZoneSelect();
-    renderBundleSelect();
+    if (currentActivity === 'keys') {
+      renderBundleSelect();
+      bundlesListDirty = false;
+    } else {
+      bundlesListDirty = true;
+    }
     updateSelectedBundlesDisplay();
     renderPeople();
     if (selectedPerson) renderViewPanel();
@@ -6998,8 +7119,15 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     renderMyKeysBar();
     updateHistoryPersonFilter();
     renderHistory();
-    renderAccessAdminLog();
-    syncAccessTkdBundlePills();
+    if (currentActivity === 'access') {
+      renderAccessAdminLog();
+      adminLogDirty = false;
+      syncAccessTkdBundlePills();
+      tkdPillsDirty = false;
+    } else {
+      adminLogDirty = true;
+      tkdPillsDirty = true;
+    }
     
     // Show/hide people section based on whether any keys are taken and activity
     const hasTakenKeys = Object.keys(state).some(key => state[key] && state[key].personName);
@@ -9739,21 +9867,36 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
 
     updateOfflineBanner(false);
     window.addEventListener('offline', () => updateOfflineBanner(false));
-    window.addEventListener('online', () => {
+    window.addEventListener('online', async () => {
       updateOfflineBanner(true);
       checkServerAppVersion(true);
       if (swRegistrationRef) swRegistrationRef.update().catch(() => {});
       if (authToken) {
-        load();
-        loadZoneAccessDataFromServer();
+        if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+          connectSSE();
+        }
+        await load();
       }
     });
-    document.addEventListener('visibilitychange', () => {
+    document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
-        checkServerAppVersion(false);
-        if (swRegistrationRef) swRegistrationRef.update().catch(() => {});
+        const now = Date.now();
+        if (now - lastVisibilitySyncAt < 8000) return;
+        lastVisibilitySyncAt = now;
+
+        const healthInfo = await checkServerAppVersion(true);
+        if (swRegistrationRef && now - lastSwUpdateCheckAt >= 60000) {
+          lastSwUpdateCheckAt = now;
+          swRegistrationRef.update().catch(() => {});
+        }
         if (authToken) {
-          loadZoneAccessDataFromServer();
+          if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+            connectSSE();
+          }
+          if (healthInfo && healthInfo.changedZoneAccess) {
+            await loadZoneAccessDataFromServer({ silentIfUnchanged: true });
+            lastKnownZoneAccessVersion = healthInfo.zoneAccessVersion;
+          }
         }
       }
     });

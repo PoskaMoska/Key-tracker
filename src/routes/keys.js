@@ -86,7 +86,12 @@ async function handleGetHistory(req, res) {
   sendJson(res, 200, result.items);
 }
 
+let cachedDefaultZones = null;
+
 function getDefaultZones() {
+  if (Array.isArray(cachedDefaultZones)) {
+    return cachedDefaultZones;
+  }
   const fs = require('fs');
   const path = require('path');
   const dataFile = path.join(__dirname, '../../data.json');
@@ -95,7 +100,8 @@ function getDefaultZones() {
     try {
       const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
       if (data.zones && Array.isArray(data.zones)) {
-        return data.zones;
+        cachedDefaultZones = data.zones;
+        return cachedDefaultZones;
       }
     } catch (error) {
       console.error('Error loading zones:', error);
