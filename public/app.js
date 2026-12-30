@@ -4992,11 +4992,13 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     if (!selectedBundleIds.size) {
       // Скрываем весь блок если нет выбранных связок
       selectedBundlesList.classList.remove('selected-bundles--visible');
+      syncBundleListMaxHeight();
       return;
     }
 
     // Показываем блок если есть выбранные связки
     selectedBundlesList.classList.add('selected-bundles--visible');
+    syncBundleListMaxHeight();
 
     const countEl = document.getElementById('selected-bundles-count');
     if (countEl) countEl.textContent = String(selectedBundleIds.size);
@@ -6512,8 +6514,21 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
           const borderTop = parseFloat(listStyle.borderTopWidth) || 0;
           const borderBottom = parseFloat(listStyle.borderBottomWidth) || 0;
           const exactShelfH = firstShelf.offsetTop + firstShelf.offsetHeight + padBottom + borderTop + borderBottom;
-          const clampedH = Math.min(Math.max(Math.ceil(exactShelfH), 360), 460);
-          bundleList.style.maxHeight = clampedH + 'px';
+
+          let targetMaxH = Math.min(Math.max(Math.ceil(exactShelfH), 360), 460);
+          const isSelectedVisible = Boolean(selectedBundlesList && selectedBundlesList.classList.contains('selected-bundles--visible'));
+          if (window.innerWidth <= 640 && !isSelectedVisible) {
+            const actionsSection = bundleList.closest('.actions-section');
+            const listDocTop = bundleList.getBoundingClientRect().top + window.scrollY;
+            const cardPadBottom = actionsSection ? (parseFloat(getComputedStyle(actionsSection).paddingBottom) || 14) : 14;
+            const bottomReserve = cardPadBottom + 16;
+            const availableToViewportBottom = Math.floor(window.innerHeight - listDocTop - bottomReserve);
+            if (Number.isFinite(availableToViewportBottom) && availableToViewportBottom > targetMaxH) {
+              targetMaxH = Math.min(availableToViewportBottom, 680);
+            }
+          }
+
+          bundleList.style.maxHeight = targetMaxH + 'px';
         } else {
           bundleList.style.maxHeight = 'none';
         }
