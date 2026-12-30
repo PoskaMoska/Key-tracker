@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'key-tracker-shell-v14';
+const SHELL_CACHE = 'key-tracker-shell-v15';
 const API_CACHE = 'key-tracker-api-v1';
 
 const SHELL_ASSETS = [
@@ -8,6 +8,7 @@ const SHELL_ASSETS = [
   '/icon.svg',
   '/icon-192.png',
   '/icon-512.png',
+  '/icon-1024.png',
   '/styles.css',
   '/app.js',
   '/js/voice/text-cleaner.js',
