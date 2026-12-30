@@ -290,7 +290,7 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
   function updateZoneButtonCounts() {
     document.querySelectorAll('.zone-btn[data-zone]').forEach((btn) => {
       const zNum = btn.dataset.zone;
-      const count = Array.isArray(zoneAccessData[zNum]) ? zoneAccessData[zNum].length : 0;
+      const count = Array.isArray(zoneAccessData[zNum]) ? zoneAccessData[zNum].filter(hasRecordedAddressAccess).length : 0;
       const countEl = btn.querySelector('.zone-btn__count');
       if (countEl) {
         countEl.textContent = String(count);
@@ -1140,6 +1140,10 @@ document.addEventListener('DOMContentLoaded', () => {
      }
 
      return items;
+   }
+
+   function hasRecordedAddressAccess(addr) {
+     return getAddressAccessItems(addr).length > 0;
    }
 
    function findBundleForTkdCode(rawTkd) {
@@ -2513,9 +2517,10 @@ function showValidationErrors(errors, options = {}) {
        });
      });
 
+     const accessOnlyCount = addresses.filter((addr) => hasRecordedAddressAccess(addr)).length;
      const countAccessEl = document.getElementById('zone-mode-count-access');
      const countTkdEl = document.getElementById('zone-mode-count-tkd');
-     if (countAccessEl) countAccessEl.textContent = String(addresses.length);
+     if (countAccessEl) countAccessEl.textContent = String(accessOnlyCount);
      if (countTkdEl) countTkdEl.textContent = String(allZoneTkdItems.length);
 
      const modeBarEl = document.getElementById('zone-access-mode-bar');
@@ -2547,6 +2552,7 @@ function showValidationErrors(errors, options = {}) {
       let itemsToRender = currentZoneModalMode === 'tkd'
         ? allZoneTkdItems.slice().sort((a, b) => compareAddressesSmart(a.addr && a.addr.address, b.addr && b.addr.address))
         : addresses.map((addr, idx) => ({ addr, idx, tkdOnlyKey: '', isTkdOnly: false }))
+            .filter(({ addr }) => hasRecordedAddressAccess(addr))
             .sort((a, b) => compareAddressesSmart(a.addr && a.addr.address, b.addr && b.addr.address));
 
       const zoneFilterQ = String(currentZoneModalFilter || '').trim();
@@ -2644,9 +2650,10 @@ function showValidationErrors(errors, options = {}) {
             ? `data-tkd-key="${escapeHtml(tkdOnlyKey)}"`
             : `data-idx="${idx}"`;
 
+          const cardHasAccess = !isTkdOnly && idx >= 0 && hasRecordedAddressAccess(addr);
           let actionsHtml;
           if (isTkdTab) {
-            const accessActionBtn = (!isTkdOnly && idx >= 0)
+            const accessActionBtn = cardHasAccess
               ? `<button type="button" class="address-card__goto-access-btn" data-goto-idx="${idx}" title="Перейти к доступу этого дома" aria-label="Перейти к доступу этого дома">${keyAccessSvg}</button>`
               : '';
             actionsHtml = `
@@ -2666,7 +2673,7 @@ function showValidationErrors(errors, options = {}) {
           const cardClasses = [
             'address-card',
             isTkdTab ? 'address-card--tkd-view' : '',
-            isTkdTab && !isTkdOnly && idx >= 0 ? 'address-card--has-access' : '',
+            isTkdTab && cardHasAccess ? 'address-card--has-access' : '',
           ].filter(Boolean).join(' ');
 
           return `${dividerHtml}
@@ -2958,7 +2965,7 @@ function showValidationErrors(errors, options = {}) {
      if (zoneFooter) zoneFooter.style.display = 'flex';
   }
 
-   function showZoneAccessEdit(addNew = false, editIdx = -1, { returnToSearch = false } = {}) {
+   function showZoneAccessEdit(addNew = false, editIdx = -1, { returnToSearch = false, focusCode = false } = {}) {
      returnToSearchAfterZoneEdit = Boolean(returnToSearch);
      const zoneModalCard = document.querySelector('#zone-access-modal .zone-modal');
      if (zoneModalCard) zoneModalCard.classList.toggle('zone-modal--compact', Boolean(addNew));
@@ -3053,6 +3060,9 @@ if (editFormEl) editFormEl.style.display = 'flex';
       // Hide footer when form is shown
       const zoneFooter = document.querySelector('.zone-modal-footer');
       if (zoneFooter) zoneFooter.style.display = 'none';
+      if (focusCode && codeInputEl) {
+        setTimeout(() => { codeInputEl.focus(); }, 30);
+      }
 }
 
    const btnCancelEdit = document.getElementById('btn-cancel-edit');
@@ -5076,6 +5086,41 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     return date.toLocaleDateString('uk-UA');
   }
 
+  function bundleMatchesHistoryFilter(bundleId, rawQuery) {
+    const id = String(bundleId || '').trim();
+    const query = String(rawQuery || '').trim().toLowerCase().replace(/\s+/g, '');
+    if (!id || !query) return Boolean(id);
+
+    const m = id.match(/^zone_(\d+)_(.+)$/i);
+    const zoneNamed = query.match(/^(?:зона|zone)[_-]?(\d+)$/i);
+    if (zoneNamed) {
+      return Boolean(m && m[1] === zoneNamed[1]);
+    }
+
+    const normalizedQuery = query.replace(/^zone_/i, '').replace(/^(\d+[_-]\d+)_\d+$/, '$1');
+    if (m) {
+      const zoneNum = m[1];
+      const tkdRange = m[2];
+      if (bundleMatchesSearch({
+        zoneId: `zone_${zoneNum}`,
+        zoneName: `Зона ${zoneNum}`,
+        bundleId: id,
+        tkdRange
+      }, normalizedQuery)) {
+        return true;
+      }
+      if (/^\d{3,5}(?:_\d+)?$/.test(normalizedQuery)) {
+        const keyOnly = normalizedQuery.replace(/_\d+$/, '');
+        if (bundleContainsKey(tkdRange, keyOnly)) return true;
+      }
+    }
+
+    if (/^\d+[_-]/.test(normalizedQuery)) return false;
+    const rawLower = id.toLowerCase();
+    const shortId = rawLower.startsWith('zone_') ? rawLower.slice(5) : rawLower;
+    return rawLower.includes(normalizedQuery) || shortId.includes(normalizedQuery);
+  }
+
   function renderHistory() {
     if (!historyList) return;
     if (history.length === 0) {
@@ -5087,13 +5132,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     // Filter by bundle, person, and action
     let filteredHistory = history;
     if (historyFilterBundle) {
-      const bundleNeedle = historyFilterBundle.toLowerCase();
-      filteredHistory = filteredHistory.filter((h) => {
-        if (!h.bundleId) return false;
-        const raw = h.bundleId.toLowerCase();
-        const shortId = raw.startsWith('zone_') ? raw.replace('zone_', '') : raw;
-        return raw.includes(bundleNeedle) || shortId.includes(bundleNeedle);
-      });
+      filteredHistory = filteredHistory.filter((h) => bundleMatchesHistoryFilter(h.bundleId, historyFilterBundle));
     }
     if (historyFilterPerson) {
       filteredHistory = filteredHistory.filter(h =>
@@ -6855,19 +6894,10 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         showCustomAlert('У этого человека нет ключей');
         return;
       }
-      const bundleWord = (n) => {
-        const m10 = n % 10;
-        const m100 = n % 100;
-        if (m10 === 1 && m100 !== 11) return 'связку';
-        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'связки';
-        return 'связок';
-      };
-      if (await showCustomConfirm(`Ты уверен, что хочешь вернуть все ${bundleIds.length} ${bundleWord(bundleIds.length)}?`)) {
-        await returnKeys(bundleIds);
-        selectedPerson = null;
-        renderPeople();
-        renderViewPanel();
-      }
+      await returnKeys(bundleIds);
+      selectedPerson = null;
+      renderPeople();
+      renderViewPanel();
     });
 
     const closeBtn = document.createElement('button');
@@ -7555,10 +7585,11 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         .trim() || `Зона ${zoneNum}`;
 
       const tkdPillsHtml = buildInlineEquipmentPillsHtml(item.tkdEntries, 6);
-      const accessHtml = !item.isTkdOnly && item.addr ? buildAddressCardAccessHtml(item.addr) : '';
+      const hasAccess = !item.isTkdOnly && hasRecordedAddressAccess(item.addr);
+      const accessHtml = hasAccess && item.addr ? buildAddressCardAccessHtml(item.addr) : '';
 
       const el = document.createElement('div');
-      el.className = item.isTkdOnly ? 'access-search-item access-search-item--tkd-only' : 'access-search-item';
+      el.className = hasAccess ? 'access-search-item' : 'access-search-item access-search-item--tkd-only';
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
 
@@ -7566,7 +7597,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         ? ''
         : `<button type="button" class="access-search-item__edit" title="Редактировать адрес" aria-label="Редактировать адрес"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>`;
 
-      const addAccessPillHtml = item.isTkdOnly
+      const addAccessPillHtml = !accessHtml
         ? `<div class="access-search-item__meta access-search-item__meta--add-access"><button type="button" class="access-search-add-access-pill" title="Записать информацию о доступе для этого дома"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg><span>Добавить доступ</span></button></div>`
         : '';
 
@@ -7590,13 +7621,20 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       if (addAccessPillBtn) {
         addAccessPillBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          openAddAddressModal({
-            address: formattedAddr,
-            zone: String(zoneNum),
-            zoneAutoGuessed: false,
-            focusCode: true,
-            tkdEntries: Array.isArray(item.tkdEntries) ? item.tkdEntries : [],
-          });
+          if (!item.isTkdOnly && item.addressIdx >= 0) {
+            currentZoneNum = parseInt(zoneNum, 10);
+            const zoneModal = document.getElementById('zone-access-modal');
+            if (zoneModal) zoneModal.style.display = 'flex';
+            showZoneAccessEdit(false, item.addressIdx, { returnToSearch: true, focusCode: true });
+          } else {
+            openAddAddressModal({
+              address: formattedAddr,
+              zone: String(zoneNum),
+              zoneAutoGuessed: false,
+              focusCode: true,
+              tkdEntries: Array.isArray(item.tkdEntries) ? item.tkdEntries : [],
+            });
+          }
         });
       }
 
@@ -7685,7 +7723,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
 
       const openTargetAddress = () => {
         currentZoneNum = parseInt(zoneNum, 10);
-        showZoneAccessView(item.isTkdOnly ? 'tkd' : 'access');
+        showZoneAccessView(hasAccess ? 'access' : 'tkd');
         requestAnimationFrame(() => {
           let targetCard = null;
           if (item.isTkdOnly && item.tkdOnlyKey) {
@@ -10576,7 +10614,7 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
             zoneNum: String(zKey),
             addrIdx: idx,
             addr,
-            hasAccess: true,
+            hasAccess: hasRecordedAddressAccess(addr),
             hasTkd,
             isTkdOnly: false,
           };
