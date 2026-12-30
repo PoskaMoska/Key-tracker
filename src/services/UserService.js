@@ -1,4 +1,5 @@
 const User = require('../db/models/User');
+const PushSubscription = require('../db/models/PushSubscription');
 
 class UserService {
   static normalizeOwnerName(name) {
@@ -44,11 +45,18 @@ class UserService {
   }
 
   static async delete(id) {
-    return await User.delete(id);
+    const deleted = await User.delete(id);
+    if (deleted) {
+      try {
+        await PushSubscription.deleteByUserId(id);
+      } catch (err) {
+        console.error('Error cleaning up push subscriptions on user delete:', err);
+      }
+    }
+    return deleted;
   }
 
   static async getPassword(id) {
-    const User = require('../db/models/User');
     const database = require('../db/database');
     if (database.isPostgreSQL()) {
       const result = await database.query('SELECT name, plain_password FROM users WHERE id = $1', [id]);

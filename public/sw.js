@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'key-tracker-shell-v16';
+const SHELL_CACHE = 'key-tracker-shell-v17';
 const API_CACHE = 'key-tracker-api-v1';
 
 const SHELL_ASSETS = [
@@ -9,7 +9,17 @@ const SHELL_ASSETS = [
   '/icon-192.png',
   '/icon-512.png',
   '/icon-1024.png',
+  '/badge-96.png',
   '/styles.css',
+  '/css/01-base.css',
+  '/css/02-components.css',
+  '/css/03-panels.css',
+  '/css/04-media-part1.css',
+  '/css/05-modals-history.css',
+  '/css/06-zones.css',
+  '/css/07-modals-dark.css',
+  '/css/08-media-part2.css',
+  '/css/09-utilities.css',
   '/app.js',
   '/js/voice/text-cleaner.js',
   '/js/voice/fuzzy-matcher.js',
@@ -17,6 +27,7 @@ const SHELL_ASSETS = [
   '/js/voice/voice-input.js',
   '/js/zone-access/search.js',
   '/js/tkd-houses.json',
+  '/js/zone-boundaries.json',
 ];
 
 const CACHEABLE_API_PATHS = [

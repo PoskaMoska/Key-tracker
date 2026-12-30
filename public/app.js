@@ -589,6 +589,28 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
     }
   }
 
+  function restoreOfflineCachedSnapshot() {
+    try {
+      const cachedUser = JSON.parse(localStorage.getItem('keyTrackerCachedUser') || 'null');
+      const cachedSnap = JSON.parse(localStorage.getItem('keyTrackerCachedSnapshot') || 'null');
+      if (cachedUser && cachedUser.name) {
+        currentUser = cachedUser;
+        updateUI();
+      }
+      if (!zones.length && cachedSnap && Array.isArray(cachedSnap.zones) && cachedSnap.zones.length) {
+        zones = cachedSnap.zones;
+        state = cachedSnap.state || {};
+        people = Array.isArray(cachedSnap.people) ? cachedSnap.people : [];
+        lastRenderedStateSig = JSON.stringify({ zones, state });
+        render();
+        renderPeopleSelect();
+      }
+      return Boolean(currentUser && currentUser.name);
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function tryAutoLogin() {
     const persistentToken = localStorage.getItem('persistentToken');
     if (!persistentToken) return false;
@@ -598,21 +620,28 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ persistentToken }),
       });
-      if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('persistentToken');
         return false;
+      }
+      if (!res.ok) {
+        // Temporary 5xx / deploy restart: keep persistentToken and render cached offline state
+        return restoreOfflineCachedSnapshot();
       }
       const data = await res.json();
       authToken = data.token;
       currentUser = data.user;
       if (window.api) window.api.token = data.token;
+      try {
+        localStorage.setItem('keyTrackerCachedUser', JSON.stringify(currentUser));
+      } catch (_) {}
       updateUI();
       initPushNotifications();
       return true;
     } catch (e) {
-      console.error('Auto-login error:', e);
-      localStorage.removeItem('persistentToken');
-      return false;
+      console.warn('Auto-login offline/network fallback:', e);
+      // Network error / offline: keep persistentToken and render cached offline state
+      return restoreOfflineCachedSnapshot();
     }
   }
 
@@ -622,6 +651,8 @@ window.showCustomPrompt = function({ title = 'Ввод данных', subtitle =
     if (window.api) window.api.token = null;
     localStorage.removeItem('authToken');
     localStorage.removeItem('persistentToken');
+    localStorage.removeItem('keyTrackerCachedUser');
+    localStorage.removeItem('keyTrackerCachedSnapshot');
     updateUI();
     location.reload(); // Перезагрузка для очистки состояния
   }
@@ -1586,11 +1617,19 @@ document.addEventListener('DOMContentLoaded', () => {
      const actor = getCurrentAuditActor();
      const normalized = normalizeAuditInfo(existingAudit);
 
-     if (isNew || !normalized.createdAt) {
+     if (isNew) {
        return {
          scope: ACCESS_AUDIT_SCOPE,
          createdBy: actor,
          createdAt: now,
+         updatedBy: actor,
+         updatedAt: now
+       };
+     }
+
+     if (!normalized.createdAt) {
+       return {
+         scope: normalized.scope || ACCESS_AUDIT_SCOPE,
          updatedBy: actor,
          updatedAt: now
        };
@@ -3554,15 +3593,22 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     }
     eventSource = new EventSource(API_BASE + '/api/events');
     eventSource.onmessage = (event) => {
-      const data = JSON.parse(event.data);
+      let data;
+      try {
+        data = JSON.parse(event.data);
+      } catch (_) {
+        return;
+      }
+      if (data && data.appVersion) {
+        handleServerAppVersion(data.appVersion);
+      }
+      if (!authToken) return;
+
       const nextZones = data.zones || [];
       const nextState = data.state || {};
       const nextSig = JSON.stringify({ zones: nextZones, state: nextState });
       zones = nextZones;
       state = nextState;
-      if (data.appVersion) {
-        handleServerAppVersion(data.appVersion);
-      }
       if (data.zoneAccessVersion) {
         if (lastKnownZoneAccessVersion !== null && data.zoneAccessVersion !== lastKnownZoneAccessVersion) {
           if (Date.now() - lastLocalZoneAccessSaveAt > 2500) {
@@ -3573,9 +3619,11 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
       }
       if (nextSig !== lastRenderedStateSig) {
         lastRenderedStateSig = nextSig;
-        try {
-          localStorage.setItem('keyTrackerCachedSnapshot', JSON.stringify({ zones, state, people }));
-        } catch (_) {}
+        if (currentUser) {
+          try {
+            localStorage.setItem('keyTrackerCachedSnapshot', JSON.stringify({ zones, state, people }));
+          } catch (_) {}
+        }
         render();
       }
     };
@@ -3615,22 +3663,7 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
 
     // Мгновенный рендер кешированного снимка до ответа сети
     if (!zones.length) {
-      try {
-        const cachedUser = JSON.parse(localStorage.getItem('keyTrackerCachedUser') || 'null');
-        const cachedSnap = JSON.parse(localStorage.getItem('keyTrackerCachedSnapshot') || 'null');
-        if (cachedUser && cachedUser.name) {
-          currentUser = cachedUser;
-          updateUI();
-        }
-        if (cachedSnap && Array.isArray(cachedSnap.zones) && cachedSnap.zones.length) {
-          zones = cachedSnap.zones;
-          state = cachedSnap.state || {};
-          people = Array.isArray(cachedSnap.people) ? cachedSnap.people : [];
-          lastRenderedStateSig = JSON.stringify({ zones, state });
-          render();
-          renderPeopleSelect();
-        }
-      } catch (_) {}
+      restoreOfflineCachedSnapshot();
     }
 
     const authHeaders = { 'Authorization': 'Bearer ' + authToken };
@@ -3870,7 +3903,8 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
     const failed = results.filter((r) => r.status === 'rejected');
     if (failed.length) {
       console.error('Ошибка при возврате связок', failed);
-      showCustomAlert('Некоторые связки не удалось вернуть. Попробуй еще раз.');
+      const uniqueMsgs = [...new Set(failed.map((f) => f.reason && f.reason.message).filter(Boolean))];
+      showCustomAlert(uniqueMsgs.length ? uniqueMsgs.join('\n') : 'Некоторые связки не удалось вернуть. Попробуй еще раз.');
     }
 
     // Удаляем успешно возвращенные связки из выбора
@@ -3899,12 +3933,19 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
         headers: buildAuthJsonHeaders(),
         body: JSON.stringify({ bundleId }),
       });
-      if (!res.ok) throw new Error('Failed return');
+      if (!res.ok) {
+        let errMsg = 'Не удалось вернуть связку';
+        try {
+          const errData = await res.json();
+          if (errData && errData.error) errMsg = errData.error;
+        } catch (_) {}
+        throw new Error(errMsg);
+      }
       if (reload) await load();
     } catch (e) {
       console.error('Ошибка "вернуть"', e);
       if (!quiet) {
-        showCustomAlert('Не удалось сохранить на сервере. Попробуй еще раз.');
+        showCustomAlert(e.message || 'Не удалось сохранить на сервере. Попробуй еще раз.');
       }
       throw e;
     }
@@ -4354,10 +4395,10 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
 
   function normalizeStreetBaseKey(rawStreet) {
     return normalizeCyrillicForKeys(rawStreet)
-      .replace(/^(?:б|в|г|к|м|с|о|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
+      .replace(/^(?:б|в|г|к|м|с|о|ю|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
       .replace(/^30\s*(?:рокив|риччя|лет)\s+/, '')
-      .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала)\s+/, '')
-      .replace(/\s+(?:маршала|олександра|александра|ивана|академика)$/u, '')
+      .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетмана|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала|капитана)\s+/, '')
+      .replace(/\s+(?:маршала|олександра|александра|ивана|академика|капитана|гетмана)$/u, '')
       .replace(/(^|\s)днепр([ау]?)(?=\s|$)/g, '$1днипр$2')
       .replace(/(^|\s)иленк([ао]?)(?=\s|$)/g, '$1илленк$2')
       .replace(/([а-яa-z]{4,})[ао]$/u, '$1')
@@ -7087,9 +7128,12 @@ const existingAddress = editIdx !== '' ? zoneAccessData[currentZoneNum][parseInt
    }
 
    function escapeHtml(s) {
-    const div = document.createElement('div');
-    div.textContent = s;
-    return div.innerHTML;
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function cleanupSelectedBundles() {
@@ -9871,6 +9915,9 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
       updateOfflineBanner(true);
       checkServerAppVersion(true);
       if (swRegistrationRef) swRegistrationRef.update().catch(() => {});
+      if (!authToken && localStorage.getItem('persistentToken')) {
+        await tryAutoLogin();
+      }
       if (authToken) {
         if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
           connectSSE();
@@ -9888,6 +9935,16 @@ if (window.VoiceInput && typeof window.VoiceInput.attach === 'function') {
         if (swRegistrationRef && now - lastSwUpdateCheckAt >= 60000) {
           lastSwUpdateCheckAt = now;
           swRegistrationRef.update().catch(() => {});
+        }
+        if (!authToken && localStorage.getItem('persistentToken')) {
+          const ok = await tryAutoLogin();
+          if (ok && authToken) {
+            if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+              connectSSE();
+            }
+            await load();
+            return;
+          }
         }
         if (authToken) {
           if (!eventSource || eventSource.readyState === EventSource.CLOSED) {

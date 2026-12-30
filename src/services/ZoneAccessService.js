@@ -209,16 +209,24 @@ class ZoneAccessService {
     Object.entries(normalized).forEach(([zoneNum, entries]) => {
       const currentEntries = Array.isArray(currentData[zoneNum]) ? currentData[zoneNum] : [];
       const currentByAddress = new Map();
+      const currentByCanon = new Map();
 
       currentEntries.forEach((entry) => {
         const normalizedCurrent = this.normalizeEntry(entry);
         currentByAddress.set(this.getAddressKey(normalizedCurrent.address), normalizedCurrent);
+        const canonKey = this.getCanonicalAddressKeyForDedup(normalizedCurrent.address);
+        if (canonKey && !currentByCanon.has(canonKey)) {
+          currentByCanon.set(canonKey, normalizedCurrent);
+        }
       });
 
       normalized[zoneNum] = entries.map((entry) => {
-        const existingByAddress = currentByAddress.get(this.getAddressKey(entry.address));
+        const existingByAddress =
+          currentByAddress.get(this.getAddressKey(entry.address))
+          || currentByCanon.get(this.getCanonicalAddressKeyForDedup(entry.address));
+        const existingAudit = this.normalizeAudit(existingByAddress && existingByAddress.audit);
         const payloadAudit = this.normalizeAudit(entry.audit);
-        const baseAudit = payloadAudit.createdAt ? payloadAudit : this.normalizeAudit(existingByAddress && existingByAddress.audit);
+        const baseAudit = existingAudit.createdAt ? existingAudit : payloadAudit;
         const unchanged = existingByAddress && this.entriesEqual(existingByAddress, entry);
         const fallbackActor = actor || baseAudit.updatedBy || baseAudit.createdBy || 'Unknown';
 
@@ -376,10 +384,10 @@ class ZoneAccessService {
     }
 
     let streetBase = this.normalizeCyrillicText(m[1])
-      .replace(/^(?:б|в|г|к|м|с|о|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
+      .replace(/^(?:б|в|г|к|м|с|о|ю|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
       .replace(/^30\s*(?:рокив|риччя|лет)\s+/, '')
-      .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала)\s+/, '')
-      .replace(/\s+(?:маршала|олександра|александра|ивана|академика)$/u, '')
+      .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетмана|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала|капитана)\s+/, '')
+      .replace(/\s+(?:маршала|олександра|александра|ивана|академика|капитана|гетмана)$/u, '')
       .replace(/(^|\s)днепр([ау]?)(?=\s|$)/g, '$1днипр$2')
       .replace(/(^|\s)иленк([ао]?)(?=\s|$)/g, '$1илленк$2')
       .replace(/([а-яa-z]{4,})[ао]$/u, '$1')
@@ -477,10 +485,10 @@ class ZoneAccessService {
 
 const STREET_ALIAS_CANON_MAP = (() => {
   const norm = (s) => ZoneAccessService.normalizeCyrillicText(s)
-    .replace(/^(?:б|в|г|к|м|с|о|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
+    .replace(/^(?:б|в|г|к|м|с|о|ю|ул|вул|пр|бул|бульвар|проспект|пров|провулок)\s+/, '')
     .replace(/^30\s*(?:рокив|риччя|лет)\s+/, '')
-    .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала)\s+/, '')
-    .replace(/\s+(?:маршала|олександра|александра|ивана)$/u, '')
+    .replace(/^(?:вячеслава|в ячеслава|героев|героив|богдана|максима|тараса|михайла|михаила|академика|прикордонника|генерала|сержанта|гетмана|гетьмана|петра|олени|виталия|володимира|владимира|юрия|сергия|сергея|олександра|александра|евгена|евгения|самиила|анатолия|ивана|праведници|маршала|капитана)\s+/, '')
+    .replace(/\s+(?:маршала|олександра|александра|ивана|академика|капитана|гетмана)$/u, '')
     .replace(/([а-яa-z]{4,})[ао]$/u, '$1')
     .trim();
 
